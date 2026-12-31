@@ -30,14 +30,10 @@ jobs:
         with:
           java-version: '11'
           distribution: 'temurin'
-          server-id: central-portal
-          server-username: NEXUS_USERNAME
-          server-password: NEXUS_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase: GPG_PASSPHRASE
       - name: Deploy snapshot to Maven Central
         if: ${{ endsWith(steps.ver.outputs.version, '-SNAPSHOT') }}
-        run: ./mvnw --no-transfer-progress clean deploy -Pdeploy
+        run: ./mvnw -s .github/maven-settings.xml --no-transfer-progress clean deploy -Pdeploy
         env:
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}

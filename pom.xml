@@ -65,8 +65,8 @@
 
     <distributionManagement>
         <snapshotRepository>
-            <!-- Not "central": Maven 3.10 sends the credentials of that id to repo.maven.apache.org only. -->
-            <id>central-portal</id>
+            <!-- Not "central", the id of repo.maven.apache.org: see .github/maven-settings.xml. -->
+            <id>sonatype-central</id>
             <url>https://central.sonatype.com/repository/maven-snapshots/</url>
         </snapshotRepository>
     </distributionManagement>
@@ -266,7 +266,7 @@
                         <version>0.12.0</version>
                         <extensions>true</extensions>
                         <configuration>
-                            <publishingServerId>central-portal</publishingServerId>
+                            <publishingServerId>sonatype-central</publishingServerId>
                             <autoPublish>true</autoPublish>
                             <waitUntil>published</waitUntil>
                         </configuration>
