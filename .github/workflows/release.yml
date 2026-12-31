@@ -81,11 +81,7 @@ jobs:
         with:
           java-version: '11'
           distribution: 'temurin'
-          server-id: central
-          server-username: NEXUS_USERNAME
-          server-password: NEXUS_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase: GPG_PASSPHRASE
 
       - name: Configure Git identity
         run: |
@@ -224,7 +220,7 @@ jobs:
       # signatures) fails here, before the push, and not after it on a tag that cannot be deployed.
       - name: Build, sign and verify
         if: steps.central.outputs.state == 'absent'
-        run: ./mvnw --no-transfer-progress clean verify -Pdeploy
+        run: ./mvnw -s .github/maven-settings.xml --no-transfer-progress clean verify -Pdeploy
         env:
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
 
@@ -243,7 +239,7 @@ jobs:
 
       - name: Deploy release to Maven Central
         if: steps.central.outputs.state == 'absent'
-        run: ./mvnw --no-transfer-progress deploy -Pdeploy
+        run: ./mvnw -s .github/maven-settings.xml --no-transfer-progress deploy -Pdeploy
         env:
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
