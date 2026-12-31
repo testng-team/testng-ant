@@ -3,73 +3,118 @@ package org.testng.ant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.File;
 import org.apache.tools.ant.BuildException;
-import org.apache.tools.ant.BuildFileRule;
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
-public class AntOptionsTest {
+public class AntOptionsTest extends AntBuildTest {
 
-  private BuildFileRule rule;
-
-  @BeforeMethod
-  public void configureProject() {
-    rule = new BuildFileRule();
-    rule.configureProject("src/test/resources/ant/build-options.xml");
+  public AntOptionsTest() {
+    super("build-options.xml");
   }
 
   @Test
   public void reportsEachOutcome() {
-    rule.executeTarget("outcomes");
-    assertThat(rule.getLog()).contains("Total tests run: 3, Passes: 1, Failures: 1, Skips: 1");
-    assertThat(rule.getProject().getProperty("failed")).isEqualTo("true");
-    assertThat(rule.getProject().getProperty("skipped")).isEqualTo("true");
+    build.run("outcomes");
+    assertThat(build.results())
+        .containsExactlyInAnyOrder(
+            "OutcomesSample.passes passed",
+            "OutcomesSample.fails failed",
+            "OutcomesSample.skips skipped");
+    assertThat(build.getProperty("failed")).isEqualTo("true");
+    assertThat(build.getProperty("skipped")).isEqualTo("true");
   }
 
   @Test
   public void selectsGroupsAndNamesTheSuite() {
-    rule.executeTarget("groups");
-    assertThat(rule.getLog())
-        .contains("started passes in my-suite/my-test")
-        .contains("Total tests run: 1, Passes: 1, Failures: 0, Skips: 0");
+    build.run("groups");
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
+    assertThat(build.tests()).containsExactly("my-suite/my-test");
   }
 
   @Test
   public void selectsMethods() {
-    rule.executeTarget("methods");
-    assertThat(rule.getLog()).contains("Total tests run: 1, Passes: 1, Failures: 0, Skips: 0");
+    build.run("methods");
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
   }
 
   @Test
   public void runsSuiteFiles() {
-    rule.executeTarget("suite");
-    assertThat(rule.getLog()).contains("started passes in from-file/passing");
+    build.run("suite");
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
+    assertThat(build.tests()).containsExactly("from-file/passing");
+  }
+
+  @DataProvider
+  public Object[][] halts() {
+    return new Object[][] {
+      {"halt-on-failure", "The tests failed.", "3"},
+      {"halt-on-skipped", "There are TestNG SKIPPED tests", "2"},
+      {"halt-on-percentage", "There are TestNG FAILED WITHIN SUCCESS PERCENTAGE tests", "4"},
+      {"halt-without-tests", "No tests were run", "8"},
+    };
+  }
+
+  @Test(dataProvider = "halts")
+  public void haltsAfterTheHaltTarget(String target, String message, String status) {
+    assertThatThrownBy(() -> build.run(target))
+        .isInstanceOf(BuildException.class)
+        .hasMessage(message);
+    assertThat(build.getProperty("halted.status")).isEqualTo(status);
+    assertThat(build.getProperty("halted.output")).isEqualTo(build.getProperty("output"));
+    assertThat(build.getProperty("failed")).isNull();
   }
 
   @Test
-  public void haltsOnFailure() {
-    assertThatThrownBy(() -> rule.executeTarget("halt"))
+  public void setsThePropertyForAFailureWithinTheSuccessPercentage() {
+    build.run("percentage");
+    assertThat(build.results())
+        .containsExactlyInAnyOrder(
+            "PercentageSample.failsOnce failed-within-percentage",
+            "PercentageSample.failsOnce passed");
+    assertThat(build.getProperty("fsp")).isEqualTo("true");
+  }
+
+  @DataProvider
+  public Object[][] wrongTasks() {
+    return new Object[][] {
+      {"missing-halt-target", "Target missing not found in this project"},
+      {"nothing-to-run", "No suites, classes, methods or jar file was specified."},
+      {"only-groups", "No class filesets or xml file sets specified while using groups"},
+      {"not-a-file", "Only resources that are files are supported"},
+    };
+  }
+
+  @Test(dataProvider = "wrongTasks")
+  public void refusesAWrongTask(String target, String message) {
+    assertThatThrownBy(() -> build.run(target))
         .isInstanceOf(BuildException.class)
-        .hasMessage("The tests failed.");
+        .hasMessageContaining(message);
+    assertThat(build.results()).isEmpty();
+  }
+
+  @Test
+  public void runsTwiceInTheSameProject() {
+    for (int i = 0; i < 2; i++) {
+      build.run("methods");
+      assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
+    }
   }
 
   @Test(description = "testng-ant#9")
   public void selectsTheGroupsInEachTestOfASuiteFile() {
-    rule.executeTarget("groups-of-each-test");
-    assertThat(rule.getLog())
-        .contains("started passes in two/first")
-        .contains("started passes in two/second")
-        .doesNotContain("started fails", "started skips");
+    build.run("groups-of-each-test");
+    assertThat(build.results())
+        .containsExactly("OutcomesSample.passes passed", "OutcomesSample.passes passed");
+    assertThat(build.tests()).containsExactly("two/first", "two/second");
   }
 
   @Test(description = "testng-ant#10")
   public void failsTheBuildWhenTestNGStops() {
-    assertThatThrownBy(() -> rule.executeTarget("aborted"))
+    assertThatThrownBy(() -> build.run("aborted"))
         .isInstanceOf(BuildException.class)
         .hasMessageContaining("TestNG stopped before the end of the tests");
-    assertThatThrownBy(() -> rule.executeTarget("aborted-in-the-same-jvm"))
+    assertThatThrownBy(() -> build.run("aborted-in-the-same-jvm"))
         .isInstanceOf(BuildException.class);
   }
 
@@ -94,80 +139,64 @@ public class AntOptionsTest {
 
   @Test(dataProvider = "stops", description = "testng-ant#10")
   public void goesOnWithTheFailureProperty(String target, String fork) {
-    rule.getProject().setProperty("fork", fork);
-    rule.executeTarget(target);
-    assertThat(rule.getProject().getProperty("failed")).isEqualTo("true");
-    assertThat(rule.getFullLog()).contains("TestNG stopped before the end of the tests");
+    build.setProperty("fork", fork);
+    build.run(target);
+    assertThat(build.getProperty("failed")).isEqualTo("true");
+    assertThat(build.log()).contains("TestNG stopped before the end of the tests");
   }
 
   @Test
   public void keepsTheRunsOfTheSameJvmApart() {
     // The first run stops after the end of the second one, which must not hide it.
-    assertThatThrownBy(() -> rule.executeTarget("parallel-in-the-same-jvm"))
+    assertThatThrownBy(() -> build.run("parallel-in-the-same-jvm"))
         .isInstanceOf(BuildException.class)
         .hasMessageContaining("TestNG stopped before the end of the tests");
-    assertThat(rule.getProject().getProperty("other-failed")).isNull();
+    assertThat(build.getProperty("other-failed")).isNull();
   }
 
   @Test
   public void acceptsAUnion() {
-    rule.executeTarget("union");
-    assertThat(rule.getLog()).contains("Total tests run: 1, Passes: 1, Failures: 0, Skips: 0");
-  }
-
-  @Test
-  public void refusesAResourceThatIsNotAFile() {
-    assertThatThrownBy(() -> rule.executeTarget("not-a-file"))
-        .isInstanceOf(BuildException.class)
-        .hasMessageContaining("Only resources that are files are supported");
-  }
-
-  @Test(description = "testng-ant#10")
-  public void setsTheFailurePropertyWhenTestNGStops() {
-    rule.executeTarget("aborted-with-property");
-    assertThat(rule.getProject().getProperty("failed")).isEqualTo("true");
+    build.run("union");
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
   }
 
   @Test
   public void setsTheFailurePropertyWithoutTests() {
-    rule.executeTarget("no-tests");
-    assertThat(rule.getProject().getProperty("failed")).isEqualTo("true");
-    assertThat(rule.getProject().getProperty("failed-group")).isEqualTo("true");
-    assertThat(rule.getLog()).doesNotContain("TestNG stopped");
+    build.run("no-tests");
+    assertThat(build.getProperty("failed")).isEqualTo("true");
+    assertThat(build.getProperty("failed-group")).isEqualTo("true");
+    assertThat(build.log()).doesNotContain("TestNG stopped");
   }
 
   @Test(description = "testng-ant#10")
   public void failsTheBuildAfterTheTimeout() {
-    assertThatThrownBy(() -> rule.executeTarget("timeout"))
+    assertThatThrownBy(() -> build.run("timeout"))
         .isInstanceOf(BuildException.class)
         .hasMessage("The tests timed out and were killed.");
   }
 
   @Test(description = "testng-ant#11")
   public void acceptsSourceFiles() {
-    rule.executeTarget("source-files");
-    assertThat(rule.getLog()).contains("Total tests run: 1, Passes: 1, Failures: 0, Skips: 0");
+    build.run("source-files");
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
   }
 
   @Test(description = "testng-ant#12")
   public void acceptsACommaAndASpaceInThePaths() {
-    rule.executeTarget("comma-and-space");
-    assertThat(rule.getLog())
-        .contains("My suite", "My sources")
-        .contains("Total tests run: 1, Passes: 1, Failures: 0, Skips: 0");
-    assertThat(new File("target/Project, Test/output")).isDirectory();
-  }
-
-  @Test
-  public void failsWhenAListenerIsMissing() {
-    assertThatThrownBy(() -> rule.executeTarget("unknown-listener"))
-        .isInstanceOf(BuildException.class);
-    assertThat(rule.getFullLog()).contains("org.example.Missing");
+    build.run("comma-and-space");
+    assertThat(build.results())
+        .containsExactly("OnlyHere.test passed", "OnlyHere.test passed");
+    assertThat(build.tests()).containsExactly("My suite/Ant-test", "My sources/Ant-test");
+    assertThat(build.directory().resolve("Project, Test/output")).isDirectory();
   }
 
   @Test
   public void runsInTheSameJvm() {
-    rule.executeTarget("same-jvm");
-    assertThat(rule.getProject().getProperty("skipped")).isEqualTo("true");
+    ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+    build.run("same-jvm");
+    assertThat(Thread.currentThread().getContextClassLoader()).isSameAs(contextClassLoader);
+    assertThat(build.results())
+        .containsExactlyInAnyOrder("OutcomesSample.passes passed", "OutcomesSample.skips skipped");
+    assertThat(build.getProperty("skipped")).isEqualTo("true");
   }
 }

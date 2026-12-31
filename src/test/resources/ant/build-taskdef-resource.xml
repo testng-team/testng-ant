@@ -3,7 +3,7 @@
     <taskdef resource="testngtasks" classpath="target/classes"/>
 
     <target name="testng">
-        <testng>
+        <testng haltonfailure="true" outputdir="${output}">
             <classpath>
                 <pathelement path="${java.class.path}"/>
             </classpath>

@@ -27,7 +27,7 @@ public class TestNGArgumentsTest {
             "-testjar", "tests.jar", "-xmlpathinjar", "suite.xml",
             "-groups", "a,b", "-excludegroups", "c",
             "-testclass", "target/test-classes/org/testng/ant/SimpleSample.class",
-            "-listener", "org.testng.ant.samples.PrintingListener;org.testng.ant.MyReporter",
+            "-listener", "org.testng.ant.samples.PrintingListener;org.testng.reporters.XMLReporter",
             "-methodselectors", "org.example.First:1,org.example.Second:2",
             "-objectfactory", ObjectFactorySample.class.getName(),
             "-parallel", "methods", "-configfailurepolicy", "continue",
