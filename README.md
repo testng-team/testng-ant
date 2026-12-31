@@ -51,7 +51,7 @@ The logs are in `target/it/java-*/*/log.txt`.
 
 ## Jar location
 
-The TestNG Ant jar can be downloaded from [here](https://repo1.maven.org/maven2/org/testng/testng-ant/1.0.0/)
+The TestNG Ant jar can be downloaded from [Maven Central](https://repo1.maven.org/maven2/org/testng/testng-ant/). The [changelog](CHANGELOG.md) has the changes of each release, and [testng.org/testng-ant](https://testng.org/testng-ant/) has the documentation of the task
 
 This jar contains ONLY the TestNG Ant integration code alone. It is NOT a fat/uber jar that includes TestNG within it.
 TestNG jar needs to be explicitly provided in the CLASSPATH for the integration to work fine.
@@ -63,6 +63,8 @@ TestNG jar needs to be explicitly provided in the CLASSPATH for the integration 
 Each push to `main` publishes the snapshot to `https://central.sonatype.com/repository/maven-snapshots/`, with the workflow `deploy.yml`. A push that changes only Markdown files does not. The workflow only runs from `main`, and skips a version that is not a snapshot.
 
 ### Releases
+
+First, complete [CHANGELOG.md](CHANGELOG.md), and replace "not released yet" with the date. To use it for the GitHub release, save a draft release for the new tag: the workflow publishes this draft. Without a draft, GitHub writes the notes from the pull requests.
 
 In the *Actions* tab, select **Release**, then **Run workflow**. Every field is optional:
 

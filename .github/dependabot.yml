@@ -6,9 +6,14 @@ updates:
     schedule:
       interval: "weekly"
 
-  - package-ecosystem: "gradle"
+  - package-ecosystem: "maven"
     directory: "/"
     schedule:
-      interval: "daily"
-      # Check for updates at 00:00 UTC
-      time: "00:00"
+      interval: "weekly"
+    ignore:
+      # The build runs on Java 11, and TestNG 8 needs Java 21. The CI also runs the tests with TestNG 8.
+      - dependency-name: "org.testng:testng"
+        versions: [">=8.0.0-alpha"]
+    groups:
+      maven-plugins:
+        patterns: ["org.apache.maven.plugins:*"]

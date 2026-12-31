@@ -24,10 +24,11 @@ if [ ${#versions[@]} -eq 0 ] || [ ! -f "$jar" ]; then
   exit 1
 fi
 
+ant=$(sed -n 's:.*<ant.version>\(.*\)</ant.version>.*:\1:p' "$root/pom.xml")
 target=$root/target/it/java-$java
 rm -rf "$target"
 mkdir -p "$target"
-copy org.apache.ant ant 1.10.18 "$target/ant" || exit 1
+copy org.apache.ant ant "$ant" "$target/ant" || exit 1
 
 copy_all() { # directory groupId:artifactId:version...
   local directory=$1 dependency
