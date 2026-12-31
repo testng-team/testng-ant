@@ -13,6 +13,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -133,7 +134,7 @@ public class PackagedTaskIT {
   public void runsTheIvySampleOfTheDocumentation() throws Exception {
     Path work = createIvySample("sample-ivy");
     Path ivyFile = work.resolve("ivy.xml");
-    String ivy = new String(Files.readAllBytes(ivyFile), UTF_8);
+    String ivy = read(ivyFile);
     String taskVersion = find("name=\"testng-ant\" rev=\"([^\"]+)\"", ivy);
     String testng = find("name=\"testng\" rev=\"[^\"]+\"", ivy);
     ivy = ivy.replace(testng, "name=\"testng\" rev=\"" + testngVersion + "\"");
@@ -141,7 +142,7 @@ public class PackagedTaskIT {
 
     // The build does not download Ivy when lib has it.
     Path ivyJar = Paths.get(Ivy.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-    String build = new String(Files.readAllBytes(work.resolve("build.xml")), UTF_8);
+    String build = read(work.resolve("build.xml"));
     assertThat("ivy-" + find("name=\"ivy.version\" value=\"([^\"]+)\"", build) + ".jar")
         .as("the version of Ivy in the page, which must be that of the POM")
         .isEqualTo(ivyJar.getFileName().toString());
@@ -161,10 +162,12 @@ public class PackagedTaskIT {
             "  </resolvers>",
             "</ivysettings>"));
 
-    assertThat(runIvySample(work))
-        .contains("found org.testng#testng-ant;" + taskVersion + " in test")
-        // The task gives no dependency to the build: it has only provided and test ones.
-        .doesNotContain("found org.apache.ant#");
+    runIvySample(work);
+    // The report of Ivy for the configuration of the task, without that of the tests.
+    Path report = work.resolve("ivy/cache/com.example-sample-ant.xml");
+    assertThat(matches("<module organisation=\"[^\"]+\" name=\"([^\"]+)\"", read(report)))
+        .as("the modules of the class path of the task")
+        .containsExactly("testng-ant");
   }
 
   /** Runs the page as it is: see README.md. It works only when Maven Central has the release. */
@@ -186,8 +189,8 @@ public class PackagedTaskIT {
     return work;
   }
 
-  /** Runs the sample with an empty cache, and returns the log. */
-  private static String runIvySample(Path work) throws Exception {
+  /** Runs the sample with an empty cache. */
+  private static void runIvySample(Path work) throws Exception {
     Path log = work.resolve("log.txt");
     runAnt(
         log,
@@ -198,21 +201,31 @@ public class PackagedTaskIT {
     assertThat(text)
         .contains("[testng] Fast test", "Total tests run: 1, Passes: 1", "BUILD SUCCESSFUL")
         .doesNotContain("Slow test");
-    return text;
   }
 
-  /** Returns the first group of the only match, or the match if the pattern has no group. */
+  /** Returns the group of the only match, or the match if the pattern has no group. */
   private static String find(String pattern, String text) {
+    List<String> matches = matches(pattern, text);
+    assertThat(matches).as("%s in %s", pattern, text).hasSize(1);
+    return matches.get(0);
+  }
+
+  private static List<String> matches(String pattern, String text) {
     Matcher matcher = Pattern.compile(pattern).matcher(text);
-    assertThat(matcher.find()).as("%s in %s", pattern, text).isTrue();
-    String found = matcher.group(matcher.groupCount());
-    assertThat(matcher.find()).as("a second %s in %s", pattern, text).isFalse();
-    return found;
+    List<String> matches = new ArrayList<>();
+    while (matcher.find()) {
+      matches.add(matcher.groupCount() == 0 ? matcher.group() : matcher.group(1));
+    }
+    return matches;
+  }
+
+  private static String read(Path file) throws IOException {
+    return new String(Files.readAllBytes(file), UTF_8);
   }
 
   /** Adds the jar and the POM of this build, with the version of the page. */
   private void addTask(Path repository, String version) throws IOException {
-    String pom = new String(Files.readAllBytes(Paths.get("pom.xml")), UTF_8);
+    String pom = read(Paths.get("pom.xml"));
     String current = find("<artifactId>testng-ant</artifactId>\\s*<version>([^<]+)</version>", pom);
     pom = pom.replace("<version>" + current + "<", "<version>" + version + "<");
     String name = "testng-ant-" + version + ".jar";
@@ -263,7 +276,7 @@ public class PackagedTaskIT {
   private static void addArtifact(Path repository, Path path, Path jar, String pom)
       throws IOException {
     Path copy = repository.resolve(path);
-    Files.createDirectories(copy.resolveSibling(".").normalize());
+    Files.createDirectories(Objects.requireNonNull(copy.getParent()));
     Files.copy(jar, copy);
     String name = copy.getFileName().toString().replaceFirst("\\.jar$", ".pom");
     Files.write(copy.resolveSibling(name), pom.getBytes(UTF_8));

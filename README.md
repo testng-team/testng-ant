@@ -53,7 +53,7 @@ With an older Java, the build skips them. The CI always runs them.
 ./mvnw failsafe:integration-test failsafe:verify -Dant.version=1.10.0
 ```
 
-The tests do not need the network. After a release, run the [sample with Ivy](docs/sample-ivy.md) as it is, with the jars of Maven Central:
+These tests need no network when the local repository of Maven has the dependencies of the build. After a release, run the [sample with Ivy](docs/sample-ivy.md) as it is, with the jars of Maven Central:
 
 ```bash
 ./mvnw verify -Dit.test=PackagedTaskIT#runsTheIvySampleWithMavenCentral -Dit.excludedGroups=none
