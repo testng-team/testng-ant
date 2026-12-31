@@ -3,6 +3,7 @@ package org.testng.ant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.File;
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.BuildFileRule;
 import org.testng.annotations.BeforeMethod;
@@ -51,6 +52,60 @@ public class AntOptionsTest {
     assertThatThrownBy(() -> rule.executeTarget("halt"))
         .isInstanceOf(BuildException.class)
         .hasMessage("The tests failed.");
+  }
+
+  @Test(description = "testng-ant#9")
+  public void selectsTheGroupsInEachTestOfASuiteFile() {
+    rule.executeTarget("groups-of-each-test");
+    assertThat(rule.getLog())
+        .contains("started passes in two/first")
+        .contains("started passes in two/second")
+        .doesNotContain("started fails", "started skips");
+  }
+
+  @Test(description = "testng-ant#10")
+  public void failsTheBuildWhenTestNGStops() {
+    assertThatThrownBy(() -> rule.executeTarget("aborted"))
+        .isInstanceOf(BuildException.class)
+        .hasMessageContaining("TestNG stopped before the end of the tests");
+    assertThatThrownBy(() -> rule.executeTarget("aborted-in-the-same-jvm"))
+        .isInstanceOf(BuildException.class);
+  }
+
+  @Test(description = "testng-ant#10")
+  public void setsTheFailurePropertyWhenTestNGStops() {
+    rule.executeTarget("aborted-with-property");
+    assertThat(rule.getProject().getProperty("failed")).isEqualTo("true");
+  }
+
+  @Test
+  public void setsTheFailurePropertyWithoutTests() {
+    rule.executeTarget("no-tests");
+    assertThat(rule.getProject().getProperty("failed")).isEqualTo("true");
+    assertThat(rule.getProject().getProperty("failed-group")).isEqualTo("true");
+    assertThat(rule.getLog()).doesNotContain("TestNG stopped");
+  }
+
+  @Test(description = "testng-ant#10")
+  public void failsTheBuildAfterTheTimeout() {
+    assertThatThrownBy(() -> rule.executeTarget("timeout"))
+        .isInstanceOf(BuildException.class)
+        .hasMessage("The tests timed out and were killed.");
+  }
+
+  @Test(description = "testng-ant#11")
+  public void acceptsSourceFiles() {
+    rule.executeTarget("source-files");
+    assertThat(rule.getLog()).contains("Total tests run: 1, Passes: 1, Failures: 0, Skips: 0");
+  }
+
+  @Test(description = "testng-ant#12")
+  public void acceptsACommaAndASpaceInThePaths() {
+    rule.executeTarget("comma-and-space");
+    assertThat(rule.getLog())
+        .contains("My suite")
+        .contains("Total tests run: 1, Passes: 1, Failures: 0, Skips: 0");
+    assertThat(new File("target/Project, Test/output")).isDirectory();
   }
 
   @Test

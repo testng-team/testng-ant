@@ -59,6 +59,12 @@ This task runs TestNG tests and is always run in a forked JVM. It accepts the fo
 > [!TIP]
 > One of the attributes `xmlfilesetref`, `classfilesetref` or nested `<xmlfileset>`, respectively `<classfileset>` must be used for providing the tests.
 
+## When the build fails
+
+By default, a failed test does not fail the build. Set `haltonfailure`, or test the property that `failureProperty` names.
+
+If TestNG stops before the end of the tests, it writes no reports. This happens when it cannot create an instance of a test class, when the JVM crashes, or after `timeOut`. The build then fails, even without `haltonfailure`. If you set `failureProperty` and not `haltonfailure`, the task sets the property and logs an error, and the build goes on.
+
 ## TestNG modes
 
 The TestNG mode gets applied when tests are passed to TestNG using classfilesetref, methods or nested \<classfileset\> and tells TestNG what kind of tests it should look for and run:
@@ -86,7 +92,18 @@ The suite definitions (`testng.xml`) can be passed to the task with a FileSet st
 
 ### classfileset
 
-TestNG can also run directly on classes, also supplied with a FileSet structure.
+TestNG can also run directly on classes, also supplied with a FileSet structure. The task keeps only the `.class` files of this FileSet.
+
+### Other resource collections
+
+The test classes can also come from any nested [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files, such as `<fileset>` or `<union>`. The task keeps all their files, so they can be source files too. The compiled classes must still be on the classpath. For example, to run the tests of two source folders at once:
+
+``` xml
+<testng classpathref="run.cp">
+    <fileset dir="a/b" includes="**/*_Test.java"/>
+    <fileset dir="c/d" includes="**/*_Test.java"/>
+</testng>
+```
 
 ### jvmarg
 

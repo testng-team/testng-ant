@@ -62,6 +62,8 @@ public class TestNGArgumentsTest {
   public void loadsAClassFromItsNameOrItsFile() {
     assertThat(TestNGArguments.loadClass("org.testng.ant.SimpleSample"))
         .isEqualTo(SimpleSample.class);
+    assertThat(TestNGArguments.loadClass("src/test/java/org/testng/ant/SimpleSample.java"))
+        .isEqualTo(SimpleSample.class);
     assertThat(TestNGArguments.loadClass("C:\\build\\org\\testng\\ant\\SimpleSample.class"))
         .isEqualTo(SimpleSample.class);
   }

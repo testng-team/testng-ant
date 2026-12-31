@@ -14,6 +14,7 @@ import org.apache.tools.ant.types.selectors.FilenameSelector;
 import org.testng.internal.ExitCode;
 import org.testng.internal.Utils;
 import org.testng.internal.ant.AntReporterConfig;
+import org.testng.internal.ant.ClassFiles;
 import org.testng.internal.ant.TestNGLauncher;
 import org.testng.log4testng.Logger;
 import org.testng.reporters.VerboseReporter;
@@ -100,6 +101,9 @@ import static org.testng.internal.Utils.isStringNotBlank;
  * @author Lukas Jungmann
  */
 public class TestNGAntTask extends Task {
+
+  /** The status of TestNG has four bits. See {@link ExitCode}. */
+  private static final int MAX_TESTNG_STATUS = 15;
 
   protected CommandlineJava m_javaCommand;
 
@@ -342,6 +346,17 @@ public class TestNGAntTask extends Task {
     m_classFilesets.add(appendClassSelector(fs));
   }
 
+  /**
+   * Adds the test classes of any nested resource collection, such as {@code <fileset>} or {@code
+   * <union>}. Unlike {@code <classfileset>}, it does not keep only the class files, so it can hold
+   * source files.
+   *
+   * @param resources the class files or the source files of the tests.
+   */
+  public void add(ResourceCollection resources) {
+    m_classFilesets.add(resources);
+  }
+
   public void setClassfilesetRef(Reference ref) {
     m_classFilesets.add(createResourceCollection(ref));
   }
@@ -483,6 +498,10 @@ public class TestNGAntTask extends Task {
   @Override
   public void execute() throws BuildException {
     validateOptions();
+    if (!hasTests()) {
+      actOnResult(ExitCode.HAS_NO_TEST, false);
+      return;
+    }
 
     CommandlineJava cmd = getJavaCommand();
     cmd.setClassname(m_mainClass);
@@ -617,7 +636,11 @@ public class TestNGAntTask extends Task {
 
   private void addFilesOfRCollection(
       List<String> argv, String name, List<ResourceCollection> resources) {
-    addArgumentsIfNotEmpty(argv, name, getFiles(resources), ",");
+    List<String> classes = new ArrayList<>();
+    for (String file : getFiles(resources)) {
+      classes.add(ClassFiles.nameOrPath(file));
+    }
+    addArgumentsIfNotEmpty(argv, name, classes, ",");
   }
 
   private void addListOfStringIfNotEmpty(List<String> argv, String name, List<String> arguments) {
@@ -725,9 +748,13 @@ public class TestNGAntTask extends Task {
   }
 
   protected void actOnResult(int exitValue, boolean wasKilled) {
-    if (exitValue == -1) {
-      executeHaltTarget(exitValue);
-      throw new BuildException("an error occurred when running TestNG tests");
+    if (wasKilled) {
+      actOnAbort(exitValue, "The tests timed out and were killed.");
+      return;
+    }
+    if (exitValue < 0 || exitValue > MAX_TESTNG_STATUS) {
+      actOnAbort(exitValue, "TestNG stopped before the end of the tests. See its output above.");
+      return;
     }
 
     if ((exitValue & ExitCode.HAS_NO_TEST) == ExitCode.HAS_NO_TEST) {
@@ -743,9 +770,8 @@ public class TestNGAntTask extends Task {
       }
     }
 
-    boolean failed = (ExitCode.hasFailure(exitValue)) || wasKilled;
-    if (failed) {
-      final String msg = wasKilled ? "The tests timed out and were killed." : "The tests failed.";
+    if (ExitCode.hasFailure(exitValue)) {
+      final String msg = "The tests failed.";
       if (m_haltOnFailure) {
         executeHaltTarget(exitValue);
         throw new BuildException(msg);
@@ -783,6 +809,21 @@ public class TestNGAntTask extends Task {
         log("There are TestNG FAILED WITHIN SUCCESS PERCENTAGE tests", Project.MSG_DEBUG);
       }
     }
+  }
+
+  /**
+   * Acts on a run without reports. The build fails, unless it has a {@code failureproperty} and no
+   * {@code haltonfailure}: then it can test the property.
+   */
+  private void actOnAbort(int exitValue, String message) {
+    if (null != m_failurePropertyName) {
+      getProject().setNewProperty(m_failurePropertyName, "true");
+    }
+    if (m_haltOnFailure || null == m_failurePropertyName) {
+      executeHaltTarget(exitValue);
+      throw new BuildException(message);
+    }
+    log(message, Project.MSG_ERR);
   }
 
   /** Executes the target, if any, that user designates executing before failing the test */
@@ -882,6 +923,14 @@ public class TestNGAntTask extends Task {
         throw new BuildException("Target " + m_onHaltTarget + " not found in this project");
       }
     }
+  }
+
+  /** Tells if there is something to run. A file set can be empty, and TestNG 7 rejects that. */
+  private boolean hasTests() {
+    return !getSuiteFileNames().isEmpty()
+        || !getFiles(m_classFilesets).isEmpty()
+        || !Utils.isStringEmpty(m_methods)
+        || (null != m_testjar && m_testjar.isFile());
   }
 
   private ResourceCollection createResourceCollection(Reference ref) {

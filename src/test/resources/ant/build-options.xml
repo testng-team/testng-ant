@@ -36,6 +36,68 @@
                 haltonfailure="true"/>
     </target>
 
+    <!-- testng-ant#9 -->
+    <target name="groups-of-each-test">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" haltonfailure="true"
+                groups="passes" excludedgroups="fails, skips" listeners="org.testng.ant.samples.PrintingListener">
+            <xmlfileset dir="src/test/resources/ant" includes="two-tests.xml"/>
+        </testng>
+    </target>
+
+    <!-- testng-ant#10 -->
+    <target name="aborted">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant">
+            <classfileset dir="target/test-classes" includes="**/broken/NoInstanceSample.class"/>
+        </testng>
+    </target>
+    <target name="aborted-with-property">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" failureproperty="failed">
+            <classfileset dir="target/test-classes" includes="**/broken/NoInstanceSample.class"/>
+        </testng>
+    </target>
+    <target name="aborted-in-the-same-jvm">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" forkjvm="false">
+            <classfileset dir="target/test-classes" includes="**/broken/NoInstanceSample.class"/>
+        </testng>
+    </target>
+    <target name="no-tests">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" failureproperty="failed">
+            <classfileset dir="target/test-classes" includes="missing/*.class"/>
+        </testng>
+        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
+                groups="missing" failureproperty="failed-group"/>
+    </target>
+    <target name="timeout">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" timeout="3000">
+            <classfileset dir="target/test-classes" includes="**/broken/EndlessSample.class"/>
+        </testng>
+    </target>
+
+    <!-- testng-ant#11 -->
+    <target name="source-files">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" groups="passes"
+                haltonfailure="true">
+            <fileset dir="src/test/java/org/testng/ant/samples" includes="OutcomesSample.java"/>
+            <fileset dir="src/test/java/org/testng/ant" includes="SimpleSample.java"/>
+        </testng>
+    </target>
+
+    <!-- testng-ant#12 -->
+    <target name="comma-and-space">
+        <property name="project" location="target/Project, Test"/>
+        <copy todir="${project}/classes">
+            <fileset dir="target/test-classes" includes="**/samples/OutcomesSample.class"/>
+        </copy>
+        <testng usedefaultlisteners="false" outputdir="${project}/output" groups="passes" haltonfailure="true"
+                suitename="My suite">
+            <classpath>
+                <pathelement location="${project}/classes"/>
+                <path refid="tests"/>
+            </classpath>
+            <classfileset dir="${project}/classes"/>
+        </testng>
+    </target>
+
     <target name="unknown-listener">
         <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
                 groups="passes" haltonfailure="true" listeners="org.example.Missing"/>
