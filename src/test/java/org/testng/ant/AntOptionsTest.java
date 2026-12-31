@@ -168,6 +168,13 @@ public class AntOptionsTest extends AntBuildTest {
   }
 
   @Test
+  public void refusesAFileOfSeveralClasses() {
+    assertThatThrownBy(() -> build.run("ambiguous-file"))
+        .isInstanceOf(BuildException.class)
+        .hasMessageContaining("src.a.b.Same, a.b.Same");
+  }
+
+  @Test
   public void acceptsAUnion() {
     build.run("union");
     assertThat(build.results()).containsExactly("OutcomesSample.passes passed");

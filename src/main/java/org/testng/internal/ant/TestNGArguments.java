@@ -24,6 +24,8 @@ final class TestNGArguments {
   private TestNGArguments() {}
 
   static void configure(TestNG testng, List<String> args) {
+    // Null keeps the value of each suite file. The default of TestNG is false, which replaces it.
+    testng.setSkipFailedInvocationCounts(null);
     List<String> suiteFiles = new ArrayList<>();
     Iterator<String> iterator = args.iterator();
     while (iterator.hasNext()) {
