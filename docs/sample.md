@@ -1,24 +1,37 @@
 # Sample
-Here is a very simple test:
+
+This sample is for `testng-ant` 2.0.0, which is not released yet: see [Install the task](index.md#install-the-task). It does not work with 1.0.0.
+
+This build compiles and runs a test class. It has these files:
+
+```text
+build.xml
+lib/testng-ant.jar
+lib/testng/          testng.jar and its dependencies
+src/example1/SimpleTest.java
+```
+
+The test class, in `src/example1/SimpleTest.java`:
 
 ```java
 package example1;
 
-import org.testng.annotations.*;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 
 public class SimpleTest {
 
-    @BeforeClass
+    @BeforeClass(alwaysRun = true)
     public void setUp() {
-        // code that will be invoked when this test is instantiated
+        // This code runs before the first test of the class.
     }
 
-    @Test(groups = {"fast"})
+    @Test(groups = "fast")
     public void aFastTest() {
         System.out.println("Fast test");
     }
 
-    @Test(groups = {"slow"})
+    @Test(groups = "slow")
     public void aSlowTest() {
         System.out.println("Slow test");
     }
@@ -26,21 +39,25 @@ public class SimpleTest {
 }
 ```
 
-Once you have compiled your test class into the build directory, you can invoke your test with the command line, an ant task (shown below) or an XML file:
+The build, in `build.xml`:
 
 ```xml
 <project default="test">
 
     <path id="cp">
-        <pathelement location="lib/testng-testng-5.13.1.jar"/>
+        <fileset dir="lib/testng" includes="*.jar"/>
         <pathelement location="build"/>
     </path>
 
-    <taskdef name="testng" classpathref="cp"
-             classname="org.testng.TestNGAntTask"/>
+    <taskdef resource="testngtasks" classpath="lib/testng-ant.jar"/>
 
-    <target name="test">
-        <testng classpathref="cp" groups="fast">
+    <target name="compile">
+        <mkdir dir="build"/>
+        <javac srcdir="src" destdir="build" classpathref="cp" includeantruntime="false"/>
+    </target>
+
+    <target name="test" depends="compile">
+        <testng classpathref="cp" groups="fast" haltonfailure="true">
             <classfileset dir="build" includes="example1/*.class"/>
         </testng>
     </target>
@@ -48,26 +65,20 @@ Once you have compiled your test class into the build directory, you can invoke 
 </project>
 ```
 
-Use ant to invoke it:
+Run it with `ant`:
 
-```shell
-c:> ant
-Buildfile: build.xml
-
+```text
 test:
-[testng] Fast test
-[testng] ===============================================
-[testng] Suite for Command line test
-[testng] Total tests run: 1, Failures: 0, Skips: 0
-[testng] ===============================================
-
+   [testng] Fast test
+   [testng]
+   [testng] ===============================================
+   [testng] Ant-suite
+   [testng] Total tests run: 1, Passes: 1, Failures: 0, Skips: 0, Ignored: 1
+   [testng] ===============================================
 
 BUILD SUCCESSFUL
-Total time: 4 seconds
 ```
 
-Then you can browse the result of your tests (on Windows):
+The reports are in `test-output`. Open `test-output/index.html` in a browser.
 
-```shell
-c:> start test-output\index.html
-```
+[Back to the description of the task](index.md)
