@@ -1,5 +1,6 @@
 package org.testng.ant.it;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.apache.ivy.Ivy;
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.launch.Launcher;
 import org.apache.tools.ant.launch.Locator;
@@ -33,7 +35,7 @@ public class PackagedTaskIT {
 
   /** The artifacts that only this project needs. The others are TestNG and its dependencies. */
   private static final String TEST_ARTIFACTS =
-      "(ant|ant-launcher|ant-testutil|assertj-core|byte-buddy|junit|hamcrest(-core)?|surefire-[a-z0-9-]+)"
+      "(ant|ant-launcher|ant-testutil|assertj-core|byte-buddy|ivy|junit|hamcrest(-core)?|surefire-[a-z0-9-]+)"
           + "-[0-9].*";
 
   private final Path target = Paths.get("target/it/maven").toAbsolutePath();
@@ -110,8 +112,8 @@ public class PackagedTaskIT {
     Files.copy(Paths.get(taskJar), work.resolve("lib/testng-ant.jar"));
     Path source = work.resolve("src/example1/SimpleTest.java");
     Files.createDirectories(source.getParent());
-    Files.write(source, sample("java"));
-    Path build = Files.write(work.resolve("build.xml"), sample("xml"));
+    Files.write(source, block("sample.md", "java"));
+    Path build = Files.write(work.resolve("build.xml"), block("sample.md", "xml"));
     Path log = work.resolve("log.txt");
 
     runAnt(log, "-f", build.toString());
@@ -121,13 +123,79 @@ public class PackagedTaskIT {
         .doesNotContain("Slow test");
   }
 
+  /**
+   * Ivy downloads TestNG from Maven Central, as for a user: the local repository of Maven can miss
+   * a jar, because Ivy can choose another version of a dependency. The property {@code it.central}
+   * gives the address of a mirror.
+   */
+  @Test
+  public void runsTheIvySampleOfTheDocumentation() throws Exception {
+    Path work = target.resolve("sample-ivy");
+    TestFiles.delete(work);
+    Path source = work.resolve("src/example1/SimpleTest.java");
+    Files.createDirectories(source.getParent());
+    Files.write(source, block("sample.md", "java"));
+    List<List<String>> files = blocks("sample-ivy.md", "xml");
+    assertThat(files).hasSize(2);
+    String ivy = String.join("\n", files.get(0));
+    assertThat(ivy).containsOnlyOnce("rev=\"7.13.0\"");
+    Files.write(
+        work.resolve("ivy.xml"),
+        ivy.replace("rev=\"7.13.0\"", "rev=\"" + testngVersion + "\"").getBytes(UTF_8));
+    Path build = Files.write(work.resolve("build.xml"), files.get(1));
+
+    // The build does not download Ivy when lib has it.
+    Path ivyJar = Paths.get(Ivy.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+    Files.createDirectories(work.resolve("lib"));
+    Files.copy(ivyJar, work.resolve("lib").resolve(ivyJar.getFileName()));
+    Files.write(work.resolve("ivysettings.xml"), ivySettings(work));
+    Path log = work.resolve("log.txt");
+
+    runAnt(log, "-f", build.toString(), "-Divy.default.ivy.user.dir=" + work.resolve("ivy"));
+
+    assertThat(new String(Files.readAllBytes(log), Charset.defaultCharset()))
+        .as("the page and the POM have the same version of Ivy")
+        .contains("Destination already exists (skipping)");
+    assertThat(new String(Files.readAllBytes(log), Charset.defaultCharset()))
+        .contains("[testng] Fast test", "Total tests run: 1, Passes: 1", "BUILD SUCCESSFUL")
+        .doesNotContain("Slow test");
+  }
+
+  /** The task comes from this build, even when Maven Central has this version. */
+  private List<String> ivySettings(Path work) throws IOException {
+    Path task = Files.createDirectories(work.resolve("repository"));
+    Files.copy(Paths.get(taskJar), task.resolve("testng-ant-2.0.0.jar"));
+    String central = System.getProperty("it.central", "https://repo1.maven.org/maven2/");
+    return Arrays.asList(
+        "<ivysettings>",
+        "  <settings defaultResolver='central'/>",
+        "  <resolvers>",
+        "    <ibiblio name='central' m2compatible='true' root='" + central + "'/>",
+        "    <filesystem name='task'>",
+        "      <artifact pattern='" + task + "/[artifact]-[revision].[ext]'/>",
+        "    </filesystem>",
+        "  </resolvers>",
+        "  <modules>",
+        "    <module organisation='org.testng' name='testng-ant' resolver='task'/>",
+        "  </modules>",
+        "</ivysettings>");
+  }
+
   /** Returns the only block of the page with this language. */
-  private static List<String> sample(String language) throws IOException {
-    List<String> page = Files.readAllLines(Paths.get("docs/sample.md"));
-    assertThat(page).containsOnlyOnce("```" + language);
-    int start = page.indexOf("```" + language) + 1;
-    List<String> rest = page.subList(start, page.size());
-    return rest.subList(0, rest.indexOf("```"));
+  private static List<String> block(String page, String language) throws IOException {
+    List<List<String>> blocks = blocks(page, language);
+    assertThat(blocks).hasSize(1);
+    return blocks.get(0);
+  }
+
+  private static List<List<String>> blocks(String page, String language) throws IOException {
+    List<List<String>> blocks = new ArrayList<>();
+    List<String> rest = Files.readAllLines(Paths.get("docs", page));
+    for (int start; (start = rest.indexOf("```" + language)) >= 0; ) {
+      rest = rest.subList(start + 1, rest.size());
+      blocks.add(rest.subList(0, rest.indexOf("```")));
+    }
+    return blocks;
   }
 
   private Path createDirectoryWithLibraries(String name, String libraryDirectory)
@@ -154,10 +222,7 @@ public class PackagedTaskIT {
     command.add("org.apache.tools.ant.Main");
     command.addAll(Arrays.asList(args));
     Process ant =
-        new ProcessBuilder(command)
-            .redirectErrorStream(true)
-            .redirectOutput(log.toFile())
-            .start();
+        new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
     boolean ended;
     try {
       ended = ant.waitFor(3, TimeUnit.MINUTES);
