@@ -10,6 +10,8 @@ on:
     paths-ignore:
       - '**.md'
   workflow_dispatch:
+  # For release.yml.
+  workflow_call:
 
 jobs:
   build:
@@ -27,6 +29,9 @@ jobs:
 
       - name: 'Build and test'
         run: ./mvnw clean test
+
+      - name: 'Test the check of Maven Central'
+        run: .github/central-check-test.sh
 
   # The tests of the jar that is compiled against TestNG 7, with TestNG 8 on the class path.
   testng-8:

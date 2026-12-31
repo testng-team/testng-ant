@@ -2,25 +2,43 @@ name: Publish package to the Maven Central Repository
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+concurrency:
+  group: deploy-snapshot
+  cancel-in-progress: false
 jobs:
   publish:
+    # Another branch can have the same snapshot version, and must not replace the snapshot of main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+      # Before the setup, so that a release commit does not import the key of the signatures.
+      - name: Check that the version is a snapshot
+        id: ver
+        run: |
+          VERSION="$(python3 -c "import xml.etree.ElementTree as e; print(e.parse('pom.xml').getroot().findtext('{http://maven.apache.org/POM/4.0.0}version'))")"
+          echo "Version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Setup Java and Maven
-        uses: actions/setup-java@v5
+        if: ${{ endsWith(steps.ver.outputs.version, '-SNAPSHOT') }}
+        uses: actions/setup-java@v6
         with:
           java-version: '11'
-          distribution: 'adopt'
-          server-id: ossrh
-          server-username: MAVEN_USERNAME
-          server-password: MAVEN_PASSWORD
+          distribution: 'temurin'
+          server-id: central
+          server-username: NEXUS_USERNAME
+          server-password: NEXUS_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
-      - name: Deploy to Maven Central
-        run: ./mvnw clean deploy -Pdeploy
+      - name: Deploy snapshot to Maven Central
+        if: ${{ endsWith(steps.ver.outputs.version, '-SNAPSHOT') }}
+        run: ./mvnw --no-transfer-progress clean deploy -Pdeploy
         env:
-          MAVEN_USERNAME: ${{ secrets.NEXUS_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
