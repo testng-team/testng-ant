@@ -1,16 +1,27 @@
 package org.testng.internal.ant;
 
 import java.io.File;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Finds the names of the test classes from the paths of their class files or source files.
  *
- * <p>A path does not say where the package starts. So this looks for a directory of the class path
- * that has the file, or else for a class of the class path that has the end of the path as its name.
- * The directories must follow the packages. It does not read the files.
+ * <p>A path does not say where the package starts. So the name is, in this order:
+ *
+ * <ol>
+ *   <li>the path in the deepest directory of the class path that has the file;
+ *   <li>the path in the base directory of the resource, such as the {@code dir} of a file set;
+ *   <li>the only end of the path that is the name of a class.
+ * </ol>
+ *
+ * <p>Each name must be the one of a class of the class path. The result for a file never depends on
+ * the other files. This class does not read the files: a source file, or a copy of a class file,
+ * stands for the class of the class path that has its name.
  */
 public final class ClassNames {
 
@@ -18,7 +29,7 @@ public final class ClassNames {
       Comparator.comparingInt(String::length).reversed();
 
   private final ClassLoader classLoader;
-  private final List<String> roots = new ArrayList<>();
+  private final List<String> roots;
 
   /**
    * @param classPath the class path of the tests.
@@ -26,21 +37,25 @@ public final class ClassNames {
    */
   public ClassNames(String[] classPath, ClassLoader classLoader) {
     this.classLoader = classLoader;
-    for (String entry : classPath) {
-      if (new File(entry).isDirectory()) {
-        addRoot(new File(entry).getAbsolutePath());
-      }
-    }
+    this.roots =
+        Arrays.stream(classPath)
+            .map(File::new)
+            .filter(File::isDirectory)
+            .map(ClassNames::withSeparator)
+            .sorted(DEEPEST_FIRST)
+            .collect(Collectors.toList());
   }
 
   /**
    * Returns what TestNG needs to load the class of a file.
    *
    * @param file a class file or a source file.
+   * @param baseDirectory the base directory of the resource, or null.
    * @return the name of the class, or the path if the class path does not have this class. TestNG
    *     then reports it.
+   * @throws IllegalArgumentException if the file can be the one of several classes.
    */
-  public String nameOrPath(File file) {
+  public String nameOrPath(File file, File baseDirectory) {
     String path = file.getAbsolutePath();
     int extension = path.lastIndexOf('.');
     if (extension < 0 || !path.substring(extension).matches("\\.(class|java)")) {
@@ -48,30 +63,48 @@ public final class ClassNames {
     }
     String withoutExtension = path.substring(0, extension);
     for (String root : roots) {
-      if (withoutExtension.startsWith(root)) {
-        String name = findClass(withoutExtension.substring(root.length()));
-        if (name != null) {
-          return name;
-        }
-      }
-    }
-    // The longest name first: org.example.Sample and not a class Sample without a package.
-    int separator = withoutExtension.indexOf(File.separatorChar);
-    while (separator >= 0) {
-      String name = findClass(withoutExtension.substring(separator + 1));
+      String name = findClassIn(root, withoutExtension);
       if (name != null) {
-        // The other files of this directory do not need the search.
-        addRoot(withoutExtension.substring(0, separator));
         return name;
       }
-      separator = withoutExtension.indexOf(File.separatorChar, separator + 1);
     }
-    return path;
+    if (baseDirectory != null) {
+      String name = findClassIn(withSeparator(baseDirectory), withoutExtension);
+      if (name != null) {
+        return name;
+      }
+    }
+    Set<String> names = findClassesAtTheEndOf(withoutExtension);
+    if (names.size() > 1) {
+      throw new IllegalArgumentException(
+          path
+              + " can be the file of several classes: "
+              + String.join(", ", names)
+              + ". Use a file set whose directory is the root of the packages.");
+    }
+    return names.isEmpty() ? path : names.iterator().next();
   }
 
-  private void addRoot(String directory) {
-    roots.add(directory.endsWith(File.separator) ? directory : directory + File.separator);
-    roots.sort(DEEPEST_FIRST);
+  private Set<String> findClassesAtTheEndOf(String path) {
+    Set<String> names = new LinkedHashSet<>();
+    int separator = path.indexOf(File.separatorChar);
+    while (separator >= 0) {
+      String name = findClass(path.substring(separator + 1));
+      if (name != null) {
+        names.add(name);
+      }
+      separator = path.indexOf(File.separatorChar, separator + 1);
+    }
+    return names;
+  }
+
+  private String findClassIn(String directory, String path) {
+    return path.startsWith(directory) ? findClass(path.substring(directory.length())) : null;
+  }
+
+  private static String withSeparator(File directory) {
+    String path = directory.getAbsolutePath();
+    return path.endsWith(File.separator) ? path : path + File.separator;
   }
 
   private String findClass(String relativePath) {

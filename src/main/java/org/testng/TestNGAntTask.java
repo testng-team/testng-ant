@@ -12,6 +12,7 @@ import org.apache.tools.ant.taskdefs.LogOutputStream;
 import org.apache.tools.ant.taskdefs.PumpStreamHandler;
 import org.apache.tools.ant.types.*;
 import org.apache.tools.ant.types.resources.FileProvider;
+import org.apache.tools.ant.types.resources.FileResource;
 import org.apache.tools.ant.types.selectors.FilenameSelector;
 import org.testng.internal.ant.AntReporterConfig;
 import org.testng.internal.ant.ClassNames;
@@ -522,9 +523,11 @@ public class TestNGAntTask extends Task {
     addTaskToClasspath();
     // Another main class does not know the file of the status, and reads the default charset.
     boolean ownLauncher = TestNGLauncher.class.getName().equals(m_mainClass);
-    File arguments = createTempFile("");
-    File status = ownLauncher ? createTempFile(".status") : null;
+    File arguments = null;
+    File status = null;
     try {
+      arguments = createTempFile("");
+      status = ownLauncher ? createTempFile(".status") : null;
       writeArguments(arguments, argv, ownLauncher ? StandardCharsets.UTF_8 : Charset.defaultCharset());
       printDebugInfo(arguments, argv);
       cmd.createArgument().setValue("@" + arguments.getAbsolutePath());
@@ -565,8 +568,13 @@ public class TestNGAntTask extends Task {
   }
 
   private void delete(File file) {
-    if (file != null && !file.delete()) {
-      log("Cannot delete " + file, Project.MSG_VERBOSE);
+    if (file == null) {
+      return;
+    }
+    try {
+      Files.deleteIfExists(file.toPath());
+    } catch (IOException e) {
+      log("Cannot delete " + file + " before the end of Ant: " + e, Project.MSG_VERBOSE);
       file.deleteOnExit();
     }
   }
@@ -704,7 +712,7 @@ public class TestNGAntTask extends Task {
   }
 
   private void addClasses(List<String> argv) {
-    List<File> files = getFiles(m_classFilesets);
+    List<FileProvider> files = getFileProviders(m_classFilesets);
     if (files.isEmpty()) {
       return;
     }
@@ -717,11 +725,20 @@ public class TestNGAntTask extends Task {
     loader.setParentFirst(false);
     try {
       ClassNames names = new ClassNames(classPath.list(), loader);
-      List<String> classes = files.stream().map(names::nameOrPath).collect(Collectors.toList());
+      List<String> classes = 
+          files.stream()
+              .map(file -> names.nameOrPath(file.getFile(), getBaseDirectory(file)))
+              .collect(Collectors.toList());
       addArgumentsIfNotEmpty(argv, "-testclass", classes, ",");
+    } catch (IllegalArgumentException e) {
+      throw new BuildException(e.getMessage(), e, getLocation());
     } finally {
       loader.cleanup();
     }
+  }
+
+  private static File getBaseDirectory(FileProvider file) {
+    return file instanceof FileResource ? ((FileResource) file).getBaseDir() : null;
   }
 
   private void addListOfStringIfNotEmpty(List<String> argv, String name, List<String> arguments) {
@@ -1048,7 +1065,13 @@ public class TestNGAntTask extends Task {
    * @throws BuildException if the resource collection is not a file resource
    */
   private List<File> getFiles(List<ResourceCollection> resources) throws BuildException {
-    List<File> files = new ArrayList<>();
+    return getFileProviders(resources).stream()
+        .map(FileProvider::getFile)
+        .collect(Collectors.toList());
+  }
+
+  private List<FileProvider> getFileProviders(List<ResourceCollection> resources) {
+    List<FileProvider> files = new ArrayList<>();
     for (ResourceCollection rc : resources) {
       for (Resource o : rc) {
         FileProvider provider = o.as(FileProvider.class);
@@ -1062,7 +1085,7 @@ public class TestNGAntTask extends Task {
         if (!file.exists()) {
           log("'" + o.toLongString() + "' does not exist", Project.MSG_VERBOSE);
         }
-        files.add(file);
+        files.add(provider);
       }
     }
     return files;

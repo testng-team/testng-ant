@@ -142,7 +142,7 @@ TestNG can also run directly on classes, also supplied with a FileSet structure.
 
 ### Other resource collections
 
-The test classes can also come from any nested [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files, such as `<fileset>` or `<union>`. The build fails if a resource is not a file. The task keeps all their files, so they can be source files too. The compiled classes must still be on the classpath. For example, to run the tests of two source folders at once:
+The test classes can also come from any nested [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files, such as `<fileset>` or `<union>`. The build fails if a resource is not a file. The task keeps all their files, so they can be source files too. The compiled classes must still be on the classpath: the task runs the class of the class path that has the name of the file, and not the file itself. The name starts at the directory of the class path or of the `<fileset>` that has the file. Without one, the build fails if the path can be the one of several classes. For example, to run the tests of two source folders at once:
 
 ``` xml
 <testng classpathref="run.cp">
