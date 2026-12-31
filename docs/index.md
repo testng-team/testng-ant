@@ -52,6 +52,8 @@ Some attributes and rules of this page are only in 2.0.0: see [Move from 1.0.0](
 * The build also fails if a file of `<classfileset>` can be the one of several classes. This happens only for a file that is not in a directory of the class path, nor at its place under the `dir` of the `<fileset>`. The message names the classes. Set `dir` to the root of the packages.
 * The task needs Ant 1.10.0 or higher.
 * `forkJvm="false"` needs TestNG 7.13 or higher.
+* A subclass of the task that uses `org.testng.internal.ant.AntReporterConfig`, for example to override `addConfiguredReporter`, must import `org.testng.ant.internal.AntReporterConfig` and be compiled again. A class compiled with 1.0.0 does not override this method any more.
+* `skipFailedInvocationCounts="false"` replaces the value of the suite files with TestNG 7.13 or higher.
 * The default names are `Ant-suite` and `Ant-test`, without a space. The paths of some reports have these names.
 
 ## Attributes

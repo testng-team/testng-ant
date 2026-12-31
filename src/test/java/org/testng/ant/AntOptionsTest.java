@@ -244,6 +244,16 @@ public class AntOptionsTest extends AntBuildTest {
   }
 
   @Test(dataProvider = "forks")
+  public void letsASubclassOverrideAddConfiguredReporter(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("options", "passes -groups");
+    build.run("subclass");
+    assertThat(build.log())
+        .containsOnlyOnce("The subclass got the reporter org.testng.reporters.EmailableReporter2");
+    assertThat(Paths.get(build.getProperty("output"), "emailable-report.html")).exists();
+  }
+
+  @Test(dataProvider = "forks")
   public void doesNotIgnoreAnUnknownArgumentOfASubclass(String fork) {
     build.setProperty("fork", fork);
     build.setProperty("options", "value -unknown");

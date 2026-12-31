@@ -226,7 +226,9 @@ public class OnlyHere {
         <taskdef name="extended" classname="org.testng.ant.samples.ExtendedTask" classpathref="tests"/>
         <extended classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="${output}"
                   listeners="org.testng.ant.samples.PrintingListener" forkjvm="${fork}" failureproperty="failed"
-                  options="${options}"/>
+                  options="${options}">
+            <reporter classname="org.testng.reporters.EmailableReporter2"/>
+        </extended>
     </target>
 
     <target name="same-jvm">
