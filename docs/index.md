@@ -64,7 +64,14 @@ This task runs TestNG tests, by default in a forked JVM. It accepts the followin
 
 By default, a failed test does not fail the build. Set `haltonfailure`, or test the property that `failureProperty` names.
 
-If TestNG stops before the end of the tests, it writes no reports. This happens when it cannot create an instance of a test class, when the JVM crashes, or after `timeOut`. The build then fails, even without `haltonfailure`. If you set `failureProperty` and not `haltonfailure`, the task sets the property and logs an error, and the build goes on.
+If TestNG stops before the end of the tests, the build fails, even without `haltonfailure`. If you set `failureProperty` and not `haltonfailure`, the task sets the property and logs an error, and the build goes on. This happens, for example, when:
+
+* TestNG is not on the class path, or a class, a listener or a value of the task is wrong.
+* TestNG cannot create an instance of a test class.
+* A test calls `System.exit`, or the forked JVM crashes.
+* The run takes longer than `timeOut`.
+
+With another `suiteRunnerClass`, the task knows only the exit status of the JVM. A status from 1 to 15 is then a normal end of TestNG, so the task cannot tell a JVM that did not start from a failed test.
 
 ## TestNG modes
 
@@ -97,7 +104,7 @@ TestNG can also run directly on classes, also supplied with a FileSet structure.
 
 ### Other resource collections
 
-The test classes can also come from any nested [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files, such as `<fileset>` or `<union>`. The task keeps all their files, so they can be source files too. The compiled classes must still be on the classpath. For example, to run the tests of two source folders at once:
+The test classes can also come from any nested [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files, such as `<fileset>` or `<union>`. The build fails if a resource is not a file. The task keeps all their files, so they can be source files too. The compiled classes must still be on the classpath. For example, to run the tests of two source folders at once:
 
 ``` xml
 <testng classpathref="run.cp">

@@ -7,6 +7,7 @@ import java.io.File;
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.BuildFileRule;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 public class AntOptionsTest {
@@ -72,6 +73,54 @@ public class AntOptionsTest {
         .isInstanceOf(BuildException.class);
   }
 
+  @DataProvider
+  public Object[][] stops() {
+    return new Object[][] {
+      {"stopped-no-instance", "true"},
+      {"stopped-no-instance", "false"},
+      {"stopped-missing-listener", "true"},
+      {"stopped-missing-listener", "false"},
+      {"stopped-wrong-number", "true"},
+      {"stopped-wrong-number", "false"},
+      {"stopped-wrong-factory", "true"},
+      {"stopped-wrong-factory", "false"},
+      {"stopped-after-the-reports", "true"},
+      {"stopped-after-the-reports", "false"},
+      {"stopped-exit", "true"},
+      {"stopped-without-testng", "true"},
+    };
+  }
+
+  @Test(dataProvider = "stops", description = "testng-ant#10")
+  public void goesOnWithTheFailureProperty(String target, String fork) {
+    rule.getProject().setProperty("fork", fork);
+    rule.executeTarget(target);
+    assertThat(rule.getProject().getProperty("failed")).isEqualTo("true");
+    assertThat(rule.getFullLog()).contains("TestNG stopped before the end of the tests");
+  }
+
+  @Test
+  public void keepsTheRunsOfTheSameJvmApart() {
+    // The first run stops after the end of the second one, which must not hide it.
+    assertThatThrownBy(() -> rule.executeTarget("parallel-in-the-same-jvm"))
+        .isInstanceOf(BuildException.class)
+        .hasMessageContaining("TestNG stopped before the end of the tests");
+    assertThat(rule.getProject().getProperty("other-failed")).isNull();
+  }
+
+  @Test
+  public void acceptsAUnion() {
+    rule.executeTarget("union");
+    assertThat(rule.getLog()).contains("Total tests run: 1, Passes: 1, Failures: 0, Skips: 0");
+  }
+
+  @Test
+  public void refusesAResourceThatIsNotAFile() {
+    assertThatThrownBy(() -> rule.executeTarget("not-a-file"))
+        .isInstanceOf(BuildException.class)
+        .hasMessageContaining("Only resources that are files are supported");
+  }
+
   @Test(description = "testng-ant#10")
   public void setsTheFailurePropertyWhenTestNGStops() {
     rule.executeTarget("aborted-with-property");
@@ -103,7 +152,7 @@ public class AntOptionsTest {
   public void acceptsACommaAndASpaceInThePaths() {
     rule.executeTarget("comma-and-space");
     assertThat(rule.getLog())
-        .contains("My suite")
+        .contains("My suite", "My sources")
         .contains("Total tests run: 1, Passes: 1, Failures: 0, Skips: 0");
     assertThat(new File("target/Project, Test/output")).isDirectory();
   }

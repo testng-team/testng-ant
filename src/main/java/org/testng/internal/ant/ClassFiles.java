@@ -5,11 +5,18 @@ import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-/** Reads the name of a class from its file. */
+/** Reads the name of a class from its class file or its source file. */
 public final class ClassFiles {
 
   private static final int MAGIC = 0xCAFEBABE;
+  private static final Pattern COMMENTS = Pattern.compile("(?s)/\\*.*?\\*/|//[^\r\n]*");
+  // An annotation can come before, in package-info.java only.
+  private static final Pattern PACKAGE = Pattern.compile("^\\s*package\\s+([^;]+);");
 
   private ClassFiles() {}
 
@@ -20,17 +27,25 @@ public final class ClassFiles {
    * TestNG. The name of a class cannot.
    *
    * @param path the path of a file.
-   * @return the name of the class, or {@code path} if this is not a class file.
+   * @return the name of the class, or {@code path} if the file does not tell it.
    */
   public static String nameOrPath(String path) {
-    if (!path.endsWith(".class")) {
-      return path;
-    }
     try {
-      return readName(new File(path));
+      if (path.endsWith(".class")) {
+        return readName(new File(path));
+      }
+      return path.endsWith(".java") ? readSourceName(new File(path)) : path;
     } catch (IOException e) {
       return path; // TestNG reports the file that it cannot load.
     }
+  }
+
+  // As javac does for a public class, this takes the simple name from the name of the file.
+  private static String readSourceName(File file) throws IOException {
+    String source = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+    String name = file.getName().substring(0, file.getName().length() - ".java".length());
+    Matcher matcher = PACKAGE.matcher(COMMENTS.matcher(source).replaceAll(" "));
+    return matcher.find() ? matcher.group(1).replaceAll("\\s", "") + "." + name : name;
   }
 
   private static String readName(File file) throws IOException {
