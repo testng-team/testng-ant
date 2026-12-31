@@ -60,6 +60,45 @@
             <classfileset dir="target/test-classes" includes="**/broken/NoInstanceSample.class"/>
         </testng>
     </target>
+    <!-- Each of these stops TestNG, or keeps it from starting. The property fork selects the JVM. -->
+    <presetdef name="stopped">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" failureproperty="failed"/>
+    </presetdef>
+    <target name="stopped-no-instance">
+        <stopped forkjvm="${fork}">
+            <classfileset dir="target/test-classes" includes="**/broken/NoInstanceSample.class"/>
+        </stopped>
+    </target>
+    <target name="stopped-missing-listener">
+        <stopped forkjvm="${fork}" classfilesetref="outcomes" groups="passes" listeners="org.example.Missing"/>
+    </target>
+    <target name="stopped-wrong-number">
+        <stopped forkjvm="${fork}" classfilesetref="outcomes" groups="passes" threadcount="many"/>
+    </target>
+    <target name="stopped-wrong-factory">
+        <stopped forkjvm="${fork}" classfilesetref="outcomes" groups="passes" objectfactory="org.example.Missing"/>
+    </target>
+    <target name="stopped-after-the-reports">
+        <stopped forkjvm="${fork}" classfilesetref="outcomes" groups="passes"
+                 listeners="org.testng.ant.samples.broken.LateFailureListener"/>
+    </target>
+    <target name="stopped-exit">
+        <stopped>
+            <classfileset dir="target/test-classes" includes="**/broken/ExitSample.class"/>
+        </stopped>
+    </target>
+    <target name="stopped-without-testng">
+        <testng classpath="target/test-classes" classfilesetref="outcomes" failureproperty="failed"/>
+    </target>
+    <target name="parallel-in-the-same-jvm">
+        <parallel>
+            <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" forkjvm="false">
+                <classfileset dir="target/test-classes" includes="**/broken/SlowNoInstanceSample.class"/>
+            </testng>
+            <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false"
+                    outputdir="target/ant/parallel" forkjvm="false" groups="passes" failureproperty="other-failed"/>
+        </parallel>
+    </target>
     <target name="no-tests">
         <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" failureproperty="failed">
             <classfileset dir="target/test-classes" includes="missing/*.class"/>
@@ -82,19 +121,48 @@
         </testng>
     </target>
 
+    <target name="union">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" groups="passes"
+                haltonfailure="true">
+            <union>
+                <fileset dir="target/test-classes" includes="**/samples/OutcomesSample.class"/>
+                <fileset dir="target/test-classes" includes="**/samples/Outcomes*.class"/>
+            </union>
+        </testng>
+    </target>
+    <target name="not-a-file">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant">
+            <resources>
+                <string value="org.testng.ant.samples.OutcomesSample"/>
+            </resources>
+        </testng>
+    </target>
+
     <!-- testng-ant#12 -->
     <target name="comma-and-space">
         <property name="project" location="target/Project, Test"/>
-        <copy todir="${project}/classes">
-            <fileset dir="target/test-classes" includes="**/samples/OutcomesSample.class"/>
-        </copy>
-        <testng usedefaultlisteners="false" outputdir="${project}/output" groups="passes" haltonfailure="true"
-                suitename="My suite">
-            <classpath>
-                <pathelement location="${project}/classes"/>
-                <path refid="tests"/>
-            </classpath>
+        <!-- No other directory of the class path has this class. -->
+        <echo file="${project}/src/org/example/OnlyHere.java"><![CDATA[/* package wrong; */
+package org.example;
+
+public class OnlyHere {
+  @org.testng.annotations.Test
+  public void test() {}
+}
+]]></echo>
+        <mkdir dir="${project}/classes"/>
+        <javac srcdir="${project}/src" destdir="${project}/classes" classpathref="tests" includeantruntime="false"/>
+        <path id="comma-tests">
+            <pathelement location="${project}/classes"/>
+            <path refid="tests"/>
+        </path>
+        <testng classpathref="comma-tests" usedefaultlisteners="false" outputdir="${project}/output"
+                haltonfailure="true" suitename="My suite">
             <classfileset dir="${project}/classes"/>
+        </testng>
+        <testng classpathref="comma-tests" usedefaultlisteners="false" outputdir="${project}/output"
+                haltonfailure="true" suitename="My sources">
+            <fileset dir="${project}/src"/>
         </testng>
     </target>
 

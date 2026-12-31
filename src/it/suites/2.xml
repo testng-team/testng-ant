@@ -1,0 +1,7 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="suite 2">
+    <test name="passes">
+        <groups><run><include name="passes"/></run></groups>
+        <classes><class name="it.Outcomes"/></classes>
+    </test>
+</suite>

@@ -23,6 +23,7 @@
                     <striplinebreaks/>
                 </filterchain>
             </loadfile>
+            <property name="@{run}.methods" value=" "/>
             <property name="@{run}.failed" value="false"/>
             <property name="@{run}.skipped" value="false"/>
             <property name="@{run}.actual" value="${@{run}.methods}failed=${@{run}.failed} skipped=${@{run}.skipped}"/>
@@ -42,14 +43,14 @@
         <testng classpathref="tests" outputdir="${work}/output/classes"
                 failureproperty="classes.failed" skippedproperty="classes.skipped">
             <sysproperty key="ran" value="${work}/classes.txt"/>
-            <classfileset dir="${work}/classes"/>
+            <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
         </testng>
         <expect run="classes" methods="fails passes" failed="true" skipped="true"/>
 
         <testng classpathref="tests" outputdir="${work}/output/groups" groups="passes"
                 failureproperty="groups.failed" skippedproperty="groups.skipped">
             <sysproperty key="ran" value="${work}/groups.txt"/>
-            <classfileset dir="${work}/classes"/>
+            <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
         </testng>
         <expect run="groups" methods="passes" failed="false" skipped="false"/>
 
@@ -69,5 +70,55 @@
             <xmlfileset dir="${work}" includes="suite.xml"/>
         </testng>
         <expect run="suite" methods="fails passes" failed="true" skipped="true"/>
+
+        <!-- The end of the first suite is not the end of the run. -->
+        <copy todir="${work}/suites">
+            <fileset dir="suites"/>
+            <filterchain>
+                <replacestring from="https://testng.org/" to="${dtd}"/>
+            </filterchain>
+        </copy>
+        <testng classpathref="tests" outputdir="${work}/output/stopped" listeners="it.SecondSuiteStops"
+                failureproperty="stopped.failed" skippedproperty="stopped.skipped">
+            <sysproperty key="ran" value="${work}/stopped.txt"/>
+            <xmlfileset file="${work}/suites/1.xml"/>
+            <xmlfileset file="${work}/suites/2.xml"/>
+        </testng>
+        <expect run="stopped" methods="passes" failed="true" skipped="false"/>
+
+        <!-- TestNG 5.1 and older do not know -suitethreadpoolsize: they exit with the status 0. -->
+        <condition property="old">
+            <matches string="${testng.version}" pattern="^(4\.|5\.[01](\.|$))"/>
+        </condition>
+        <antcall target="unknown-option"/>
+        <antcall target="ant-jvm"/>
+        <antcall target="ant-jvm-refused"/>
+    </target>
+
+    <target name="unknown-option" if="old">
+        <testng classpathref="tests" outputdir="${work}/output/unknown" suitethreadpoolsize="2"
+                failureproperty="unknown.failed" skippedproperty="unknown.skipped">
+            <sysproperty key="ran" value="${work}/unknown.txt"/>
+            <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
+        </testng>
+        <expect run="unknown" methods="" failed="true" skipped="false"/>
+    </target>
+
+    <!-- In the JVM of Ant, which has the system property "ran": see run.sh. -->
+    <target name="ant-jvm" unless="old">
+        <testng forkjvm="false" classpathref="tests" outputdir="${work}/output/ant-jvm"
+                failureproperty="ant-jvm.failed" skippedproperty="ant-jvm.skipped">
+            <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
+        </testng>
+        <expect run="ant-jvm" methods="fails passes" failed="true" skipped="true"/>
+    </target>
+
+    <!-- These versions can stop the JVM of Ant, so the task does not start them there. -->
+    <target name="ant-jvm-refused" if="old">
+        <testng forkjvm="false" classpathref="tests" outputdir="${work}/output/ant-jvm"
+                failureproperty="ant-jvm.failed" skippedproperty="ant-jvm.skipped">
+            <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
+        </testng>
+        <expect run="ant-jvm" methods="" failed="true" skipped="false"/>
     </target>
 </project>

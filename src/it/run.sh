@@ -38,18 +38,28 @@ copy_all() { # directory groupId:artifactId:version...
   done
 }
 
+# TestNG 8 has its command line in other artifacts, and the task must not need them.
+without_command_line() { # version directory
+  case $1 in
+    [4-7].*) ;;
+    *) [ -z "$(find "$2" -name '*testng-cli*' -o -name '*jcommander*' | tee /dev/stderr)" ] ;;
+  esac
+}
+
 check() { # version
   local work=$target/$1 classifier dependencies
   read -r _ _ classifier dependencies < <(awk -v version="$1" '$1 == version' versions.txt)
   mkdir -p "$work"
   if { copy org.testng testng "$1" "$work/lib" "${classifier#-}" ${dependencies:+'*'} &&
     copy_all "$work/lib" $dependencies &&
-    java -cp "$target/ant/*" org.apache.tools.ant.Main -f build.xml \
+    without_command_line "$1" "$work/lib" &&
+    java "-Dran=$work/ant-jvm.txt" -cp "$target/ant/*" org.apache.tools.ant.Main -f build.xml \
       "-Dtestng-ant.jar=$jar" "-Dtestng.version=$1" "-Dwork=$work"; } > "$work/log.txt" 2>&1; then
+    # Only a run that reaches this line is a success.
+    touch "$work/passed"
     echo "OK     TestNG $1, Java $java"
   else
     echo "FAILED TestNG $1, Java $java"
-    touch "$work/failed"
   fi
 }
 
@@ -59,13 +69,14 @@ for version in "${versions[@]}"; do
 done
 wait
 
-failed=0
+passed=0
 for version in "${versions[@]}"; do
-  if [ -e "$target/$version/failed" ]; then
-    failed=$((failed + 1))
+  if [ -e "$target/$version/passed" ]; then
+    passed=$((passed + 1))
+  else
     echo "== TestNG $version"
     tail -60 "$target/$version/log.txt"
   fi
 done
-echo "${#versions[@]} versions, $failed failed."
-[ "$failed" -eq 0 ]
+echo "$passed of ${#versions[@]} versions passed."
+[ "$passed" -eq "${#versions[@]}" ]

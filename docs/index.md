@@ -19,7 +19,7 @@ If you keep `testng.jar` on the class path of the task, put `testng-ant.jar` bef
 <taskdef name="testng" classname="org.testng.TestNGAntTask" classpathref="testng.classpath"/>
 ```
 
-This task runs TestNG tests and is always run in a forked JVM. It accepts the following attributes:
+This task runs TestNG tests, by default in a forked JVM. It accepts the following attributes:
 
 | Attribute                         | Description                                                                                                                                                                                                                                                                                                                              | Required                                                |
 |-----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
@@ -33,6 +33,7 @@ This task runs TestNG tests and is always run in a forked JVM. It accepts the fo
 | `failureProperty`                 | The name of a property to set in the event of a failure. It is used only if the `haltonfailure` is not set.                                                                                                                                                                                                                              | No.                                                     |
 | `haltonfailure`                   | Stop the build process if a failure has occurred during the test run.                                                                                                                                                                                                                                                                    | No. Defaults to `false`                                 |
 | `haltonskipped`                   | Stop the build process if there is at least on skipped test.                                                                                                                                                                                                                                                                             | No. Defaults to `false`                                 |
+| `forkJvm`                         | Run the tests in a forked JVM. If `false`, they run in the JVM of Ant, and the task ignores the options of the forked JVM, such as `jvm`, `jvmarg`, `timeOut` and `suiteRunnerClass`. This JVM must have the Java version that TestNG needs. Not for TestNG 5.1 and older.                                                                                                                                                    | No. Defaults to `true`                                  |
 | `groups`                          | The list of groups to run, separated by spaces or commas.                                                                                                                                                                                                                                                                                |                                                         |
 | `excludedgroups`                  | The list of groups to exclude, separated by spaces or commas                                                                                                                                                                                                                                                                             |                                                         |
 | `jvm`                             | The JVM to use, which will be run by `Runtime.exec()`                                                                                                                                                                                                                                                                                    | java                                                    |
@@ -41,7 +42,7 @@ This task runs TestNG tests and is always run in a forked JVM. It accepts the fo
 | `mode`                            | Either "testng", "junit" or "mixed". Whether TestNG should run only TestNG tests, JUnit tests or both.                                                                                                                                                                                                                                   | No. Defaults to `testng`.                               |
 | `outputdir`                       | Directory for reports output.                                                                                                                                                                                                                                                                                                            | No. Defaults to `test-output`.                          |
 | `skippedProperty`                 | The name of a property to set in the event of a skipped test. It is used only if the haltonskipped is not set.                                                                                                                                                                                                                           | No.                                                     |
-| `suiteRunnerClass`                | The main class of the JVM that runs the tests.                                                                                                                                                                                                                                                                                           | No. Defaults to the launcher of this task               |
+| `suiteRunnerClass`                | The main class of the forked JVM. Ignored if `forkJvm` is `false`.                                                                                                                                                                                                                                                                       | No. Defaults to the launcher of this task               |
 | `suiteThreadPoolSize`             | The size of a thread pool to run suites.                                                                                                                                                                                                                                                                                                 | No. Defaults to 1.                                      |
 | `parallel`                        | The parallel mode to use for running the tests - either methods or tests                                                                                                                                                                                                                                                                 | No - if not present, parallel mode will not be selected |
 | `suitename`                       | Sets the default name of the test suite, if one is not specified in a suite xml file or in the source code                                                                                                                                                                                                                               | No. Defaults to "Ant suite"                             |
@@ -65,7 +66,14 @@ This task runs TestNG tests and is always run in a forked JVM. It accepts the fo
 
 By default, a failed test does not fail the build. Set `haltonfailure`, or test the property that `failureProperty` names.
 
-If TestNG stops before the end of the tests, it writes no reports. This happens when it cannot create an instance of a test class, when the JVM crashes, or after `timeOut`. The build then fails, even without `haltonfailure`. If you set `failureProperty` and not `haltonfailure`, the task sets the property and logs an error, and the build goes on.
+If TestNG stops before the end of the tests, the build fails, even without `haltonfailure`. If you set `failureProperty` and not `haltonfailure`, the task sets the property and logs an error, and the build goes on. This happens, for example, when:
+
+* TestNG is not on the class path, or a class, a listener or a value of the task is wrong.
+* TestNG cannot create an instance of a test class.
+* A test calls `System.exit`, or the forked JVM crashes.
+* The run takes longer than `timeOut`.
+
+With another `suiteRunnerClass`, the task knows only the exit status of the JVM. A status from 1 to 15 is then a normal end of TestNG, so the task cannot tell a JVM that did not start from a failed test.
 
 ## TestNG modes
 
@@ -98,7 +106,7 @@ TestNG can also run directly on classes, also supplied with a FileSet structure.
 
 ### Other resource collections
 
-The test classes can also come from any nested [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files, such as `<fileset>` or `<union>`. The task keeps all their files, so they can be source files too. The compiled classes must still be on the classpath. For example, to run the tests of two source folders at once:
+The test classes can also come from any nested [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files, such as `<fileset>` or `<union>`. The build fails if a resource is not a file. The task keeps all their files, so they can be source files too. The compiled classes must still be on the classpath. For example, to run the tests of two source folders at once:
 
 ``` xml
 <testng classpathref="run.cp">

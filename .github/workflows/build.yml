@@ -45,6 +45,18 @@ jobs:
       - name: 'Compile against TestNG 7'
         run: ./mvnw clean test-compile
 
+      # TestNG 8 has its command line in other artifacts, and the task must not need them.
+      - name: 'Check that TestNG 8 comes without a command line'
+        run: |
+          ./mvnw -q dependency:build-classpath -DincludeScope=test -Dtestng.version=8.0.0-beta2 \
+            -Dmdep.outputFile=target/testng-8.classpath
+          tr ':' '\n' < target/testng-8.classpath
+          grep -q '/testng-8\.0\.0-beta2\.jar' target/testng-8.classpath
+          if grep -qiE 'testng-cli|jcommander' target/testng-8.classpath; then
+            echo '::error::The class path of TestNG 8 has a command line'
+            exit 1
+          fi
+
       - name: 'Test with TestNG 8'
         run: ./mvnw surefire:test -Dtestng.version=8.0.0-beta2
 
@@ -75,3 +87,15 @@ jobs:
 
       - name: 'Test each version of TestNG'
         run: src/it/run.sh
+
+      - name: 'Test the oldest Java of TestNG 7.13'
+        if: matrix.java == 11
+        run: src/it/run.sh 7.13.0
+
+      - name: 'Test the oldest Java of TestNG 8'
+        if: matrix.java == 21
+        run: src/it/run.sh 8.0.0-beta2
+
+      - name: 'Check that run.sh finds the failures'
+        if: matrix.java == 8
+        run: src/it/run-test.sh

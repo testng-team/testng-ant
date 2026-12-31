@@ -1,0 +1,111 @@
+<!-- Each target gives an option of the task a value that changes the run. See OptionEffectsTest. -->
+<project name="Effects" basedir="../../../..">
+
+    <taskdef name="testng" classname="org.testng.TestNGAntTask" classpath="target/classes"/>
+
+    <path id="tests">
+        <pathelement path="${java.class.path}"/>
+    </path>
+    <fileset id="outcomes" dir="target/test-classes" includes="**/samples/OutcomesSample.class"/>
+    <fileset id="effects" dir="target/test-classes" includes="**/effects/EffectsSample.class"/>
+    <property name="samples" value="org.testng.ant.samples"/>
+
+    <presetdef name="run">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" haltonfailure="true"
+                listeners="org.testng.ant.samples.PrintingListener"/>
+    </presetdef>
+
+    <target name="reporter">
+        <run classfilesetref="outcomes" groups="passes">
+            <reporter classname="${samples}.effects.LabelReporter">
+                <property name="label" value="*insert*"/>
+                <property name="enabled" value="true"/>
+            </reporter>
+        </run>
+    </target>
+
+    <target name="test-jar">
+        <jar destfile="target/ant/tests.jar">
+            <zipfileset file="src/test/resources/ant/suite.xml" fullpath="suites/in-jar.xml"/>
+            <fileset dir="target/test-classes" includes="**/samples/OutcomesSample.class"/>
+        </jar>
+        <run testjar="target/ant/tests.jar" xmlpathinjar="suites/in-jar.xml"/>
+    </target>
+
+    <target name="test-names">
+        <run testnames="two">
+            <xmlfileset dir="src/test/resources/ant" includes="named-tests.xml"/>
+        </run>
+    </target>
+    <target name="missed-test-names">
+        <run testnames="two,three">
+            <xmlfileset dir="src/test/resources/ant" includes="named-tests.xml"/>
+        </run>
+    </target>
+    <target name="ignored-test-names">
+        <run testnames="two,three" ignoremissedtestnames="true">
+            <xmlfileset dir="src/test/resources/ant" includes="named-tests.xml"/>
+        </run>
+    </target>
+
+    <target name="object-factory">
+        <run classfilesetref="outcomes" groups="passes" objectfactory="${samples}.effects.PrintingObjectFactory"/>
+    </target>
+    <target name="test-runner-factory">
+        <run classfilesetref="outcomes" groups="passes" testname="made"
+             testrunnerfactory="${samples}.effects.PrintingTestRunnerFactory"/>
+    </target>
+    <target name="method-selectors">
+        <run classfilesetref="outcomes"
+             methodselectors="${samples}.effects.WithoutFails:1,${samples}.effects.WithoutSkips:2"/>
+    </target>
+
+    <target name="parallel-methods">
+        <run classfilesetref="effects" groups="methods" parallel="methods" threadcount="2"/>
+    </target>
+    <target name="one-thread">
+        <run classfilesetref="effects" groups="methods" parallel="methods" threadcount="1"/>
+    </target>
+    <target name="data-provider-threads">
+        <run classfilesetref="effects" groups="rows" dataproviderthreadcount="2"/>
+    </target>
+    <target name="one-data-provider-thread">
+        <run classfilesetref="effects" groups="rows" dataproviderthreadcount="1"/>
+    </target>
+    <target name="suite-threads">
+        <run suitethreadpoolsize="2">
+            <xmlfileset dir="src/test/resources/ant" includes="parallel-suite-*.xml"/>
+        </run>
+    </target>
+    <target name="one-suite-thread">
+        <run suitethreadpoolsize="1">
+            <xmlfileset dir="src/test/resources/ant" includes="parallel-suite-*.xml"/>
+        </run>
+    </target>
+
+    <target name="configuration-skip">
+        <run classfilesetref="effects" groups="configuration" haltonfailure="false" configfailurepolicy="skip"/>
+    </target>
+    <target name="configuration-continue">
+        <run classfilesetref="effects" groups="configuration" haltonfailure="false" configfailurepolicy="continue"/>
+    </target>
+    <target name="skip-failed-invocations">
+        <run classfilesetref="effects" groups="invocations" haltonfailure="false" skipfailedinvocationcounts="true"/>
+    </target>
+
+    <target name="wrong-thread-count">
+        <run classfilesetref="outcomes" groups="passes" threadcount="many"/>
+    </target>
+    <target name="wrong-object-factory">
+        <run classfilesetref="outcomes" groups="passes" objectfactory="org.example.Missing"/>
+    </target>
+
+    <target name="suite-runner-class">
+        <run classfilesetref="outcomes" suiterunnerclass="${samples}.effects.PrintingRunner"
+             skippedproperty="skipped"/>
+    </target>
+    <target name="suite-runner-class-in-the-same-jvm">
+        <run classfilesetref="outcomes" groups="passes" forkjvm="false"
+             suiterunnerclass="${samples}.effects.PrintingRunner"/>
+    </target>
+</project>

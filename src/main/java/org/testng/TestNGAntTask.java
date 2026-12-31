@@ -1,5 +1,6 @@
 package org.testng;
 
+import org.apache.tools.ant.AntClassLoader;
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.Target;
@@ -9,7 +10,7 @@ import org.apache.tools.ant.taskdefs.ExecuteWatchdog;
 import org.apache.tools.ant.taskdefs.LogOutputStream;
 import org.apache.tools.ant.taskdefs.PumpStreamHandler;
 import org.apache.tools.ant.types.*;
-import org.apache.tools.ant.types.resources.FileResource;
+import org.apache.tools.ant.types.resources.FileProvider;
 import org.apache.tools.ant.types.selectors.FilenameSelector;
 import org.testng.internal.ant.AntReporterConfig;
 import org.testng.internal.ant.ClassFiles;
@@ -19,8 +20,10 @@ import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.text.CharacterIterator;
@@ -516,7 +519,7 @@ public class TestNGAntTask extends Task {
     List<String> argv = createArguments();
 
     if (!forkJvm) {
-      actOnResult(TestNGLauncher.run(argv), false);
+      actOnResult(runInThisJvm(argv), false);
       return;
     }
 
@@ -560,6 +563,8 @@ public class TestNGAntTask extends Task {
     createClasspath().setLocation(findJar(TestNGLauncher.class));
 
     cmd.createArgument().setValue("@" + fileName);
+    // Another main class does not know this file, so the task has only the status of its JVM.
+    File statusFile = TestNGLauncher.class.getName().equals(m_mainClass) ? askForStatus(cmd) : null;
 
     ExecuteWatchdog watchdog = createWatchdog();
     boolean wasKilled = false;
@@ -567,8 +572,80 @@ public class TestNGAntTask extends Task {
     if (null != watchdog) {
       wasKilled = watchdog.killedProcess();
     }
+    if (null != statusFile) {
+      exitValue = readStatus(statusFile, exitValue, wasKilled);
+    }
 
     actOnResult(exitValue, wasKilled);
+  }
+
+  /**
+   * Runs TestNG in the JVM of Ant, in a class loader of its own. It has the classes of the class path
+   * of the tests, then those of the task and of Ant. So two runs share no state of TestNG.
+   */
+  private int runInThisJvm(List<String> argv) {
+    createClasspath().setLocation(findJar(getClass()));
+    createClasspath().setLocation(findJar(TestNGLauncher.class));
+    AntClassLoader loader =
+        getProject()
+            .createClassLoader(getClass().getClassLoader(), getJavaCommand().getClasspath());
+    loader.setParentFirst(false);
+    loader.setThreadContextLoader();
+    try {
+      return (Integer)
+          Class.forName(TestNGLauncher.class.getName(), true, loader)
+              .getMethod("run", List.class)
+              .invoke(null, argv);
+    } catch (InvocationTargetException e) {
+      // The launcher handles all but the errors of the JVM.
+      if (e.getCause() instanceof Error) {
+        throw (Error) e.getCause();
+      }
+      throw new BuildException(e.getCause());
+    } catch (ReflectiveOperationException | LinkageError e) {
+      log("Cannot start TestNG. Is it on the class path?", e, Project.MSG_ERR);
+      return TestNGLauncher.ABORTED;
+    } finally {
+      loader.resetThreadContextLoader();
+      loader.cleanup();
+    }
+  }
+
+  /** Asks the launcher to write its status to a file, and returns this file. */
+  private File askForStatus(CommandlineJava cmd) {
+    try {
+      File file = File.createTempFile("testng", ".status");
+      file.deleteOnExit();
+      Environment.Variable property = new Environment.Variable();
+      property.setKey(TestNGLauncher.STATUS_FILE);
+      property.setValue(file.getAbsolutePath());
+      cmd.addSysproperty(property);
+      return file;
+    } catch (IOException e) {
+      throw new BuildException("Cannot create the file for the status of TestNG", e, getLocation());
+    }
+  }
+
+  /**
+   * Returns the status that the launcher wrote. Without it, the JVM stopped before the end: for
+   * example TestNG is missing, or a test called {@code System.exit}. Then the status of the JVM can
+   * be 0, or 1 as for a failed test.
+   */
+  private int readStatus(File file, int exitValue, boolean wasKilled) {
+    try {
+      String status = new String(Files.readAllBytes(file.toPath()), StandardCharsets.US_ASCII);
+      if (!status.isEmpty()) {
+        return Integer.parseInt(status);
+      }
+    } catch (IOException | NumberFormatException e) {
+      log(e, Project.MSG_ERR);
+    } finally {
+      file.delete();
+    }
+    if (!wasKilled) {
+      log("The JVM of the tests stopped with the status " + exitValue, Project.MSG_ERR);
+    }
+    return TestNGLauncher.ABORTED;
   }
 
   protected List<String> createArguments() {
@@ -582,7 +659,8 @@ public class TestNGAntTask extends Task {
     addStringIfNotBlank(argv, "-excludegroups", m_excludedGroups);
     addFilesOfRCollection(argv, "-testclass", m_classFilesets);
     addListOfStringIfNotEmpty(argv, "-listener", m_listeners);
-    addListOfStringIfNotEmpty(argv, "-methodselectors", m_methodselectors);
+    // TestNG 7 separates the listeners with a semicolon or a comma, and the selectors with a comma.
+    addArgumentsIfNotEmpty(argv, "-methodselectors", m_methodselectors, ",");
     addStringIfNotNull(argv, "-objectfactory", m_objectFactory);
     addStringIfNotNull(argv, "-testrunfactory", m_testRunnerFactory);
     addStringIfNotNull(argv, "-parallel", m_parallelMode);
@@ -1043,18 +1121,18 @@ public class TestNGAntTask extends Task {
     List<String> files = new ArrayList<>();
     for (ResourceCollection rc : resources) {
       for (Resource o : rc) {
-        if (o instanceof FileResource) {
-          FileResource fr = ((FileResource) o);
-          if (fr.isDirectory()) {
-            throw new BuildException("Directory based FileResources are not supported.");
-          }
-          if (!fr.isExists()) {
-            log("'" + fr.toLongString() + "' does not exist", Project.MSG_VERBOSE);
-          }
-          files.add(fr.getFile().getAbsolutePath());
-        } else {
-          log("Unsupported Resource type: " + o.toString(), Project.MSG_VERBOSE);
+        FileProvider provider = o.as(FileProvider.class);
+        if (provider == null) {
+          throw new BuildException("Only resources that are files are supported: " + o.toLongString());
         }
+        File file = provider.getFile();
+        if (file.isDirectory()) {
+          throw new BuildException("Directory based FileResources are not supported.");
+        }
+        if (!file.exists()) {
+          log("'" + o.toLongString() + "' does not exist", Project.MSG_VERBOSE);
+        }
+        files.add(file.getAbsolutePath());
       }
     }
     return files;

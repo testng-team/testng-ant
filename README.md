@@ -15,9 +15,12 @@ The task works with each release of TestNG on Maven Central since 4.4.7, with th
 * 5.14.4 and 6.8.15 also need Guice 2.0, JCommander and BeanShell on the class path of the tests. They do not declare all of them.
 * 6.13 depends on JCommander 1.66, which is not on Maven Central. Use 1.72.
 * TestNG 5.1 and older ignore `suitename` and `testname`, and their suite files need the line `<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">`.
+* TestNG 5.1 and older do not work with `forkJvm="false"`, because they can stop the JVM of Ant.
 * An attribute works only if your version of TestNG has the option for it. If it does not know the option, the task reports a failure.
 
 ## Tests with each version of TestNG
+
+The unit tests run with the last TestNG 7 and with TestNG 8. For the older versions, a build of Ant only checks the main functions: this does not mean that we maintain these versions.
 
 [src/it/versions.txt](src/it/versions.txt) lists the versions of TestNG that the CI tests, each with the last LTS of Java at the date of its release, and Java 8 at least. Add each new release of TestNG there. To run these tests:
 
@@ -25,6 +28,7 @@ The task works with each release of TestNG on Maven Central since 4.4.7, with th
 ./mvnw package
 src/it/run.sh          # the versions for the current Java
 src/it/run.sh 6.14.3   # these versions only
+src/it/run-test.sh     # checks that run.sh finds the failures
 ```
 
 ## Jar location
