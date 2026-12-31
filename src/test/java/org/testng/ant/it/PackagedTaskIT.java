@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.ivy.Ivy;
@@ -124,61 +126,147 @@ public class PackagedTaskIT {
   }
 
   /**
-   * Ivy downloads TestNG from Maven Central, as for a user: the local repository of Maven can miss
-   * a jar, because Ivy can choose another version of a dependency. The property {@code it.central}
-   * gives the address of a mirror.
+   * Ivy resolves the real POM of the task, from a repository that this test makes: it needs no
+   * network.
    */
   @Test
   public void runsTheIvySampleOfTheDocumentation() throws Exception {
-    Path work = target.resolve("sample-ivy");
+    Path work = createIvySample("sample-ivy");
+    Path ivyFile = work.resolve("ivy.xml");
+    String ivy = new String(Files.readAllBytes(ivyFile), UTF_8);
+    String taskVersion = find("name=\"testng-ant\" rev=\"([^\"]+)\"", ivy);
+    String testng = find("name=\"testng\" rev=\"[^\"]+\"", ivy);
+    ivy = ivy.replace(testng, "name=\"testng\" rev=\"" + testngVersion + "\"");
+    Files.write(ivyFile, ivy.getBytes(UTF_8));
+
+    // The build does not download Ivy when lib has it.
+    Path ivyJar = Paths.get(Ivy.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+    String build = new String(Files.readAllBytes(work.resolve("build.xml")), UTF_8);
+    assertThat("ivy-" + find("name=\"ivy.version\" value=\"([^\"]+)\"", build) + ".jar")
+        .as("the version of Ivy in the page, which must be that of the POM")
+        .isEqualTo(ivyJar.getFileName().toString());
+    Files.copy(ivyJar, Files.createDirectories(work.resolve("lib")).resolve(ivyJar.getFileName()));
+
+    Path repository = work.resolve("repository");
+    addTask(repository, taskVersion);
+    addTestNG(repository);
+    String root = repository.toUri().toString().replace("&", "&amp;");
+    Files.write(
+        work.resolve("ivysettings.xml"),
+        Arrays.asList(
+            "<ivysettings>",
+            "  <settings defaultResolver='test'/>",
+            "  <resolvers>",
+            "    <ibiblio name='test' m2compatible='true' root=\"" + root + "\"/>",
+            "  </resolvers>",
+            "</ivysettings>"));
+
+    assertThat(runIvySample(work))
+        .contains("found org.testng#testng-ant;" + taskVersion + " in test")
+        // The task gives no dependency to the build: it has only provided and test ones.
+        .doesNotContain("found org.apache.ant#");
+  }
+
+  /** Runs the page as it is: see README.md. It works only when Maven Central has the release. */
+  @Test(groups = "online")
+  public void runsTheIvySampleWithMavenCentral() throws Exception {
+    runIvySample(createIvySample("sample-ivy-online"));
+  }
+
+  private Path createIvySample(String name) throws IOException {
+    Path work = target.resolve(name);
     TestFiles.delete(work);
     Path source = work.resolve("src/example1/SimpleTest.java");
     Files.createDirectories(source.getParent());
     Files.write(source, block("sample.md", "java"));
     List<List<String>> files = blocks("sample-ivy.md", "xml");
     assertThat(files).hasSize(2);
-    String ivy = String.join("\n", files.get(0));
-    assertThat(ivy).containsOnlyOnce("rev=\"7.13.0\"");
-    Files.write(
-        work.resolve("ivy.xml"),
-        ivy.replace("rev=\"7.13.0\"", "rev=\"" + testngVersion + "\"").getBytes(UTF_8));
-    Path build = Files.write(work.resolve("build.xml"), files.get(1));
-
-    // The build does not download Ivy when lib has it.
-    Path ivyJar = Paths.get(Ivy.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-    Files.createDirectories(work.resolve("lib"));
-    Files.copy(ivyJar, work.resolve("lib").resolve(ivyJar.getFileName()));
-    Files.write(work.resolve("ivysettings.xml"), ivySettings(work));
-    Path log = work.resolve("log.txt");
-
-    runAnt(log, "-f", build.toString(), "-Divy.default.ivy.user.dir=" + work.resolve("ivy"));
-
-    assertThat(new String(Files.readAllBytes(log), Charset.defaultCharset()))
-        .as("the page and the POM have the same version of Ivy")
-        .contains("Destination already exists (skipping)");
-    assertThat(new String(Files.readAllBytes(log), Charset.defaultCharset()))
-        .contains("[testng] Fast test", "Total tests run: 1, Passes: 1", "BUILD SUCCESSFUL")
-        .doesNotContain("Slow test");
+    Files.write(work.resolve("ivy.xml"), files.get(0));
+    Files.write(work.resolve("build.xml"), files.get(1));
+    return work;
   }
 
-  /** The task comes from this build, even when Maven Central has this version. */
-  private List<String> ivySettings(Path work) throws IOException {
-    Path task = Files.createDirectories(work.resolve("repository"));
-    Files.copy(Paths.get(taskJar), task.resolve("testng-ant-2.0.0.jar"));
-    String central = System.getProperty("it.central", "https://repo1.maven.org/maven2/");
-    return Arrays.asList(
-        "<ivysettings>",
-        "  <settings defaultResolver='central'/>",
-        "  <resolvers>",
-        "    <ibiblio name='central' m2compatible='true' root='" + central + "'/>",
-        "    <filesystem name='task'>",
-        "      <artifact pattern='" + task + "/[artifact]-[revision].[ext]'/>",
-        "    </filesystem>",
-        "  </resolvers>",
-        "  <modules>",
-        "    <module organisation='org.testng' name='testng-ant' resolver='task'/>",
-        "  </modules>",
-        "</ivysettings>");
+  /** Runs the sample with an empty cache, and returns the log. */
+  private static String runIvySample(Path work) throws Exception {
+    Path log = work.resolve("log.txt");
+    runAnt(
+        log,
+        "-f",
+        work.resolve("build.xml").toString(),
+        "-Divy.default.ivy.user.dir=" + work.resolve("ivy"));
+    String text = new String(Files.readAllBytes(log), Charset.defaultCharset());
+    assertThat(text)
+        .contains("[testng] Fast test", "Total tests run: 1, Passes: 1", "BUILD SUCCESSFUL")
+        .doesNotContain("Slow test");
+    return text;
+  }
+
+  /** Returns the first group of the only match, or the match if the pattern has no group. */
+  private static String find(String pattern, String text) {
+    Matcher matcher = Pattern.compile(pattern).matcher(text);
+    assertThat(matcher.find()).as("%s in %s", pattern, text).isTrue();
+    String found = matcher.group(matcher.groupCount());
+    assertThat(matcher.find()).as("a second %s in %s", pattern, text).isFalse();
+    return found;
+  }
+
+  /** Adds the jar and the POM of this build, with the version of the page. */
+  private void addTask(Path repository, String version) throws IOException {
+    String pom = new String(Files.readAllBytes(Paths.get("pom.xml")), UTF_8);
+    String current = find("<artifactId>testng-ant</artifactId>\\s*<version>([^<]+)</version>", pom);
+    pom = pom.replace("<version>" + current + "<", "<version>" + version + "<");
+    String name = "testng-ant-" + version + ".jar";
+    Path path = Paths.get("org/testng/testng-ant", version, name);
+    addArtifact(repository, path, Paths.get(taskJar), pom);
+  }
+
+  /**
+   * Adds the libraries that Maven chose for the tests. Their POMs are not the real ones, which can
+   * ask for another version of a library: the local repository of Maven does not always have it.
+   */
+  private void addTestNG(Path repository) throws IOException {
+    Path testng =
+        libraries.stream()
+            .filter(jar -> jar.endsWith("testng-" + testngVersion + ".jar"))
+            .findFirst()
+            .orElseThrow(AssertionError::new);
+    // The local repository of Maven, which has org/testng/testng/<version>/<jar>.
+    Path maven = testng.resolve("../../../../..").normalize();
+    StringBuilder dependencies = new StringBuilder("<dependencies>");
+    for (Path jar : libraries) {
+      if (!jar.equals(testng)) {
+        dependencies.append("<dependency>").append(coordinates(maven, jar)).append("</dependency>");
+      }
+    }
+    dependencies.append("</dependencies>");
+    for (Path jar : libraries) {
+      String pom =
+          "<project><modelVersion>4.0.0</modelVersion>"
+              + coordinates(maven, jar)
+              + (jar.equals(testng) ? dependencies : "")
+              + "</project>";
+      addArtifact(repository, maven.relativize(jar), jar, pom);
+    }
+  }
+
+  private static String coordinates(Path maven, Path jar) {
+    // <group>/<artifact>/<version>/<jar>
+    Path path = maven.relativize(jar);
+    int names = path.getNameCount();
+    return String.format(
+        "<groupId>%s</groupId><artifactId>%s</artifactId><version>%s</version>",
+        path.subpath(0, names - 3).toString().replace(File.separator, "."),
+        path.getName(names - 3),
+        path.getName(names - 2));
+  }
+
+  private static void addArtifact(Path repository, Path path, Path jar, String pom)
+      throws IOException {
+    Path copy = repository.resolve(path);
+    Files.createDirectories(copy.resolveSibling(".").normalize());
+    Files.copy(jar, copy);
+    String name = copy.getFileName().toString().replaceFirst("\\.jar$", ".pom");
+    Files.write(copy.resolveSibling(name), pom.getBytes(UTF_8));
   }
 
   /** Returns the only block of the page with this language. */

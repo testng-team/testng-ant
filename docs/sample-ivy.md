@@ -1,6 +1,6 @@
 # Sample with Apache Ivy
 
-This sample is for `testng-ant` 2.0.0, which is not released yet: see [Install the task](index.md#install-the-task). It does not work with 1.0.0.
+This sample is for `testng-ant` 2.0.0, which is not released yet: see [Install the task](index.md#install-the-task). It does not work with 1.0.0. It needs Java 11 or higher, because it uses TestNG 7.13.0.
 
 [Apache Ivy](https://ant.apache.org/ivy/) downloads the task, TestNG and its dependencies from Maven Central, so you copy no jar by hand. This build has three files:
 

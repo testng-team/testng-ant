@@ -17,6 +17,8 @@
         <maven.compiler.release>8</maven.compiler.release>
         <maven.compiler.testRelease>11</maven.compiler.testRelease>
         <ant.version>1.10.18</ant.version>
+        <!-- The tests of this group need Maven Central: see README.md. -->
+        <it.excludedGroups>online</it.excludedGroups>
         <!-- For the build only: the task runs with TestNG 4.4.7 or higher, see src/it. TestNG 8 needs Java 21,
              so this build compiles against TestNG 7. The CI also runs the tests with TestNG 8: see build.yml. -->
         <testng.version>7.13.0</testng.version>
@@ -130,6 +132,7 @@
                 <version>2.22.1</version>
                 <configuration>
                     <failIfNoTests>true</failIfNoTests>
+                    <excludedGroups>${it.excludedGroups}</excludedGroups>
                     <systemPropertyVariables>
                         <it.jar>${project.build.directory}/${project.build.finalName}.jar</it.jar>
                         <it.testng.version>${testng.version}</it.testng.version>
