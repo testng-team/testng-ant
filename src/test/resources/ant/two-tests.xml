@@ -1,0 +1,9 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="two">
+    <test name="first">
+        <classes><class name="org.testng.ant.samples.OutcomesSample"/></classes>
+    </test>
+    <test name="second">
+        <packages><package name="org.testng.ant.samples"/></packages>
+    </test>
+</suite>

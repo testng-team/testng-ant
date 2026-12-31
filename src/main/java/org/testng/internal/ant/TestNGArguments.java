@@ -186,9 +186,10 @@ final class TestNGArguments {
     return result.asSubclass(type);
   }
 
-  /** Loads a class from its name, or from the path of its file. */
+  /** Loads a class from its name, or from the path of its class file or source file. */
   static Class<?> loadClass(String nameOrFile) {
-    if (!nameOrFile.endsWith(".class")) {
+    int extension = Math.max(nameOrFile.lastIndexOf(".class"), nameOrFile.lastIndexOf(".java"));
+    if (extension < 0 || !nameOrFile.substring(extension).matches("\\.(class|java)")) {
       Class<?> result = findClass(nameOrFile);
       if (result == null) {
         throw new TestNGException("Cannot find class in classpath: " + nameOrFile);
@@ -196,7 +197,7 @@ final class TestNGArguments {
       return result;
     }
     // The path does not say where the package starts, so try the shortest name first.
-    String path = nameOrFile.substring(0, nameOrFile.length() - ".class".length());
+    String path = nameOrFile.substring(0, extension);
     String[] segments = path.split("[/\\\\]");
     String name = "";
     for (int i = segments.length - 1; i >= 0; i--) {

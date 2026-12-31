@@ -1,5 +1,6 @@
 package org.testng;
 
+import org.apache.tools.ant.AntClassLoader;
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.Target;
@@ -9,11 +10,12 @@ import org.apache.tools.ant.taskdefs.ExecuteWatchdog;
 import org.apache.tools.ant.taskdefs.LogOutputStream;
 import org.apache.tools.ant.taskdefs.PumpStreamHandler;
 import org.apache.tools.ant.types.*;
-import org.apache.tools.ant.types.resources.FileResource;
+import org.apache.tools.ant.types.resources.FileProvider;
 import org.apache.tools.ant.types.selectors.FilenameSelector;
 import org.testng.internal.ExitCode;
 import org.testng.internal.Utils;
 import org.testng.internal.ant.AntReporterConfig;
+import org.testng.internal.ant.ClassFiles;
 import org.testng.internal.ant.TestNGLauncher;
 import org.testng.log4testng.Logger;
 import org.testng.reporters.VerboseReporter;
@@ -22,8 +24,10 @@ import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.text.CharacterIterator;
@@ -100,6 +104,9 @@ import static org.testng.internal.Utils.isStringNotBlank;
  * @author Lukas Jungmann
  */
 public class TestNGAntTask extends Task {
+
+  /** The status of TestNG has four bits. See {@link ExitCode}. */
+  private static final int MAX_TESTNG_STATUS = 15;
 
   protected CommandlineJava m_javaCommand;
 
@@ -342,6 +349,17 @@ public class TestNGAntTask extends Task {
     m_classFilesets.add(appendClassSelector(fs));
   }
 
+  /**
+   * Adds the test classes of any nested resource collection, such as {@code <fileset>} or {@code
+   * <union>}. Unlike {@code <classfileset>}, it does not keep only the class files, so it can hold
+   * source files.
+   *
+   * @param resources the class files or the source files of the tests.
+   */
+  public void add(ResourceCollection resources) {
+    m_classFilesets.add(resources);
+  }
+
   public void setClassfilesetRef(Reference ref) {
     m_classFilesets.add(createResourceCollection(ref));
   }
@@ -483,6 +501,10 @@ public class TestNGAntTask extends Task {
   @Override
   public void execute() throws BuildException {
     validateOptions();
+    if (!hasTests()) {
+      actOnResult(ExitCode.HAS_NO_TEST, false);
+      return;
+    }
 
     CommandlineJava cmd = getJavaCommand();
     cmd.setClassname(m_mainClass);
@@ -495,7 +517,7 @@ public class TestNGAntTask extends Task {
     List<String> argv = createArguments();
 
     if (!forkJvm) {
-      actOnResult(TestNGLauncher.run(argv), false);
+      actOnResult(runInThisJvm(argv), false);
       return;
     }
 
@@ -539,6 +561,8 @@ public class TestNGAntTask extends Task {
     createClasspath().setLocation(findJar(TestNGLauncher.class));
 
     cmd.createArgument().setValue("@" + fileName);
+    // Another main class does not know this file, so the task has only the status of its JVM.
+    File statusFile = TestNGLauncher.class.getName().equals(m_mainClass) ? askForStatus(cmd) : null;
 
     ExecuteWatchdog watchdog = createWatchdog();
     boolean wasKilled = false;
@@ -546,8 +570,85 @@ public class TestNGAntTask extends Task {
     if (null != watchdog) {
       wasKilled = watchdog.killedProcess();
     }
+    if (null != statusFile) {
+      exitValue = readStatus(statusFile, exitValue, wasKilled);
+    }
 
     actOnResult(exitValue, wasKilled);
+  }
+
+  /**
+   * Runs TestNG in the JVM of Ant, in a class loader of its own. It has the classes of the class path
+   * of the tests, then those of the task and of Ant. So two runs share no state of TestNG.
+   */
+  private int runInThisJvm(List<String> argv) {
+    createClasspath().setLocation(findJar(getClass()));
+    createClasspath().setLocation(findJar(TestNGLauncher.class));
+    AntClassLoader loader =
+        getProject()
+            .createClassLoader(getClass().getClassLoader(), getJavaCommand().getClasspath());
+    loader.setParentFirst(false);
+    loader.setThreadContextLoader();
+    try {
+      return (Integer)
+          Class.forName(TestNGLauncher.class.getName(), true, loader)
+              .getMethod("run", List.class)
+              .invoke(null, argv);
+    } catch (InvocationTargetException e) {
+      // The launcher handles all but the errors of the JVM.
+      if (e.getCause() instanceof Error) {
+        throw (Error) e.getCause();
+      }
+      throw new BuildException(e.getCause());
+    } catch (ReflectiveOperationException | LinkageError e) {
+      log("Cannot start TestNG. Is it on the class path?", e, Project.MSG_ERR);
+      return TestNGLauncher.ABORTED;
+    } finally {
+      loader.resetThreadContextLoader();
+      loader.cleanup();
+    }
+  }
+
+  /** Asks the launcher to write its status to a file, and returns this file. */
+  private File askForStatus(CommandlineJava cmd) {
+    try {
+      File file = File.createTempFile("testng", ".status");
+      file.deleteOnExit();
+      Environment.Variable property = new Environment.Variable();
+      property.setKey(TestNGLauncher.STATUS_FILE);
+      property.setValue(file.getAbsolutePath());
+      cmd.addSysproperty(property);
+      return file;
+    } catch (IOException e) {
+      throw new BuildException("Cannot create the file for the status of TestNG", e, getLocation());
+    }
+  }
+
+  /**
+   * Returns the status that the launcher wrote. Without it, the JVM stopped before the end: for
+   * example TestNG is missing, or a test called {@code System.exit}. Then the status of the JVM can
+   * be 0, or 1 as for a failed test. The JVM can also stop with another status after the launcher
+   * wrote its own, for example in a shutdown hook.
+   */
+  private int readStatus(File file, int exitValue, boolean wasKilled) {
+    try {
+      String status = new String(Files.readAllBytes(file.toPath()), StandardCharsets.US_ASCII);
+      if (!status.isEmpty()) {
+        int result = Integer.parseInt(status);
+        if (wasKilled || result == exitValue) {
+          return result;
+        }
+        log("TestNG ended with the status " + status, Project.MSG_ERR);
+      }
+    } catch (IOException | NumberFormatException e) {
+      log(e, Project.MSG_ERR);
+    } finally {
+      file.delete();
+    }
+    if (!wasKilled) {
+      log("The JVM of the tests stopped with the status " + exitValue, Project.MSG_ERR);
+    }
+    return TestNGLauncher.ABORTED;
   }
 
   protected List<String> createArguments() {
@@ -618,7 +719,11 @@ public class TestNGAntTask extends Task {
 
   private void addFilesOfRCollection(
       List<String> argv, String name, List<ResourceCollection> resources) {
-    addArgumentsIfNotEmpty(argv, name, getFiles(resources), ",");
+    List<String> classes = new ArrayList<>();
+    for (String file : getFiles(resources)) {
+      classes.add(ClassFiles.nameOrPath(file));
+    }
+    addArgumentsIfNotEmpty(argv, name, classes, ",");
   }
 
   private void addListOfStringIfNotEmpty(List<String> argv, String name, List<String> arguments) {
@@ -726,9 +831,13 @@ public class TestNGAntTask extends Task {
   }
 
   protected void actOnResult(int exitValue, boolean wasKilled) {
-    if (exitValue == -1) {
-      executeHaltTarget(exitValue);
-      throw new BuildException("an error occurred when running TestNG tests");
+    if (wasKilled) {
+      actOnAbort(exitValue, "The tests timed out and were killed.");
+      return;
+    }
+    if (exitValue < 0 || exitValue > MAX_TESTNG_STATUS) {
+      actOnAbort(exitValue, "TestNG stopped before the end of the tests. See its output above.");
+      return;
     }
 
     if ((exitValue & ExitCode.HAS_NO_TEST) == ExitCode.HAS_NO_TEST) {
@@ -744,9 +853,8 @@ public class TestNGAntTask extends Task {
       }
     }
 
-    boolean failed = (ExitCode.hasFailure(exitValue)) || wasKilled;
-    if (failed) {
-      final String msg = wasKilled ? "The tests timed out and were killed." : "The tests failed.";
+    if (ExitCode.hasFailure(exitValue)) {
+      final String msg = "The tests failed.";
       if (m_haltOnFailure) {
         executeHaltTarget(exitValue);
         throw new BuildException(msg);
@@ -784,6 +892,21 @@ public class TestNGAntTask extends Task {
         log("There are TestNG FAILED WITHIN SUCCESS PERCENTAGE tests", Project.MSG_DEBUG);
       }
     }
+  }
+
+  /**
+   * Acts on a run without reports. The build fails, unless it has a {@code failureproperty} and no
+   * {@code haltonfailure}: then it can test the property.
+   */
+  private void actOnAbort(int exitValue, String message) {
+    if (null != m_failurePropertyName) {
+      getProject().setNewProperty(m_failurePropertyName, "true");
+    }
+    if (m_haltOnFailure || null == m_failurePropertyName) {
+      executeHaltTarget(exitValue);
+      throw new BuildException(message);
+    }
+    log(message, Project.MSG_ERR);
   }
 
   /** Executes the target, if any, that user designates executing before failing the test */
@@ -883,6 +1006,14 @@ public class TestNGAntTask extends Task {
         throw new BuildException("Target " + m_onHaltTarget + " not found in this project");
       }
     }
+  }
+
+  /** Tells if there is something to run. A file set can be empty, and TestNG 7 rejects that. */
+  private boolean hasTests() {
+    return !getSuiteFileNames().isEmpty()
+        || !getFiles(m_classFilesets).isEmpty()
+        || !Utils.isStringEmpty(m_methods)
+        || (null != m_testjar && m_testjar.isFile());
   }
 
   private ResourceCollection createResourceCollection(Reference ref) {
@@ -990,18 +1121,18 @@ public class TestNGAntTask extends Task {
     List<String> files = new ArrayList<>();
     for (ResourceCollection rc : resources) {
       for (Resource o : rc) {
-        if (o instanceof FileResource) {
-          FileResource fr = ((FileResource) o);
-          if (fr.isDirectory()) {
-            throw new BuildException("Directory based FileResources are not supported.");
-          }
-          if (!fr.isExists()) {
-            log("'" + fr.toLongString() + "' does not exist", Project.MSG_VERBOSE);
-          }
-          files.add(fr.getFile().getAbsolutePath());
-        } else {
-          log("Unsupported Resource type: " + o.toString(), Project.MSG_VERBOSE);
+        FileProvider provider = o.as(FileProvider.class);
+        if (provider == null) {
+          throw new BuildException("Only resources that are files are supported: " + o.toLongString());
         }
+        File file = provider.getFile();
+        if (file.isDirectory()) {
+          throw new BuildException("Directory based FileResources are not supported.");
+        }
+        if (!file.exists()) {
+          log("'" + o.toLongString() + "' does not exist", Project.MSG_VERBOSE);
+        }
+        files.add(file.getAbsolutePath());
       }
     }
     return files;
