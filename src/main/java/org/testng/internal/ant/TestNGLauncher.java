@@ -8,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.testng.ITestListener;
@@ -30,10 +29,6 @@ public final class TestNGLauncher {
    * gives the status of a failed test, or of a run without tests.
    */
   public static final int ABORTED = 255;
-
-  private static final List<String> NUMBERS =
-      Arrays.asList(
-          "-log", "-threadcount", "-dataproviderthreadcount", "-suitethreadpoolsize");
 
   /** The system property with the path of the file that gets the status of the run. */
   public static final String STATUS_FILE = "testng.ant.status.file";
@@ -98,7 +93,10 @@ public final class TestNGLauncher {
   }
 
   private static int runTestNG(List<String> args, boolean ownJvm) {
-    checkNumbers(args);
+    if (!ownJvm && canStopTheJvm()) {
+      throw new TestNGException(
+          "TestNG 7.12 and older can stop the JVM of Ant. Use forkJvm=\"true\", or TestNG 7.13 or higher.");
+    }
     Method privateMain = findPrivateMain();
     boolean reporter = hasReporter();
     // Only the name: the class of the reporter cannot be loaded before TestNG 4.6.
@@ -108,10 +106,6 @@ public final class TestNGLauncher {
             "org.testng.internal.ant."
                 + (reporter ? "CompletionReporter" : "CompletionSuiteListener"));
     if (!hasSuiteName()) {
-      if (!ownJvm) {
-        throw new TestNGException(
-            "TestNG 5.1 and older can stop the JVM of Ant with the status 0. Use forkJvm=\"true\".");
-      }
       // The task always gives these options.
       removeOption(arguments, "-suitename");
       removeOption(arguments, "-testname");
@@ -128,18 +122,14 @@ public final class TestNGLauncher {
     return isCompleted(reporter, args) ? testng.getStatus() : ABORTED;
   }
 
-  // The command line of TestNG 7 exits when a number is wrong, and this can be the JVM of Ant.
-  private static void checkNumbers(List<String> args) {
-    for (String option : NUMBERS) {
-      int index = args.indexOf(option);
-      if (index >= 0) {
-        String value = args.get(index + 1);
-        try {
-          Integer.parseInt(value);
-        } catch (NumberFormatException e) {
-          throw new TestNGException("The option " + option + " needs a number: " + value);
-        }
-      }
+  // Before 7.13, a wrong option can make the command line of TestNG call System.exit. This version added
+  // setCommandLineMethods.
+  private static boolean canStopTheJvm() {
+    try {
+      TestNG.class.getMethod("setCommandLineMethods", List.class);
+      return false;
+    } catch (NoSuchMethodException e) {
+      return true;
     }
   }
 

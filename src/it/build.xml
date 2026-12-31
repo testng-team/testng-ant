@@ -90,9 +90,17 @@
         <condition property="old">
             <matches string="${testng.version}" pattern="^(4\.|5\.[01](\.|$))"/>
         </condition>
+        <!-- TestNG 7.12 and older can stop the JVM of Ant, so the task refuses to start them there. -->
+        <condition property="ant-jvm.refused">
+            <matches string="${testng.version}" pattern="^([4-6]\.|7\.([0-9]|1[0-2])(\.|$))"/>
+        </condition>
         <antcall target="unknown-option"/>
+        <antcall target="ant-jvm-wrong-option"/>
         <antcall target="ant-jvm"/>
         <antcall target="ant-jvm-refused"/>
+
+        <!-- run.sh needs this file: an exit of the JVM with the status 0 is not a success. -->
+        <touch file="${work}/finished"/>
     </target>
 
     <target name="unknown-option" if="old">
@@ -105,7 +113,7 @@
     </target>
 
     <!-- In the JVM of Ant, which has the system property "ran": see run.sh. -->
-    <target name="ant-jvm" unless="old">
+    <target name="ant-jvm" unless="ant-jvm.refused">
         <testng forkjvm="false" classpathref="tests" outputdir="${work}/output/ant-jvm"
                 failureproperty="ant-jvm.failed" skippedproperty="ant-jvm.skipped">
             <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
@@ -113,9 +121,17 @@
         <expect run="ant-jvm" methods="fails passes" failed="true" skipped="true"/>
     </target>
 
-    <!-- These versions can stop the JVM of Ant, so the task does not start them there. -->
-    <target name="ant-jvm-refused" if="old">
+    <target name="ant-jvm-refused" if="ant-jvm.refused">
         <testng forkjvm="false" classpathref="tests" outputdir="${work}/output/ant-jvm"
+                failureproperty="ant-jvm.failed" skippedproperty="ant-jvm.skipped">
+            <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
+        </testng>
+        <expect run="ant-jvm" methods="" failed="true" skipped="false"/>
+    </target>
+
+    <!-- The command line of TestNG 7.12 and older calls System.exit for this value. -->
+    <target name="ant-jvm-wrong-option">
+        <testng forkjvm="false" classpathref="tests" outputdir="${work}/output/ant-jvm" parallel="not-a-mode"
                 failureproperty="ant-jvm.failed" skippedproperty="ant-jvm.skipped">
             <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
         </testng>

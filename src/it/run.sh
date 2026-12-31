@@ -46,6 +46,11 @@ without_command_line() { # version directory
   esac
 }
 
+# build.xml makes this file at its end. The status is not enough: a test can stop Ant with the status 0.
+finished() { # file
+  [ -e "$1" ] || { echo "Ant stopped before the end of build.xml."; return 1; }
+}
+
 check() { # version
   local work=$target/$1 classifier dependencies
   read -r _ _ classifier dependencies < <(awk -v version="$1" '$1 == version' versions.txt)
@@ -54,7 +59,8 @@ check() { # version
     copy_all "$work/lib" $dependencies &&
     without_command_line "$1" "$work/lib" &&
     java "-Dran=$work/ant-jvm.txt" -cp "$target/ant/*" org.apache.tools.ant.Main -f build.xml \
-      "-Dtestng-ant.jar=$jar" "-Dtestng.version=$1" "-Dwork=$work"; } > "$work/log.txt" 2>&1; then
+      "-Dtestng-ant.jar=$jar" "-Dtestng.version=$1" "-Dwork=$work" &&
+    finished "$work/finished"; } > "$work/log.txt" 2>&1; then
     # Only a run that reaches this line is a success.
     touch "$work/passed"
     echo "OK     TestNG $1, Java $java"

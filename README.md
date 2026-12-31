@@ -15,7 +15,7 @@ The task works with each release of TestNG on Maven Central since 4.4.7, with th
 * 5.14.4 and 6.8.15 also need Guice 2.0, JCommander and BeanShell on the class path of the tests. They do not declare all of them.
 * 6.13 depends on JCommander 1.66, which is not on Maven Central. Use 1.72.
 * TestNG 5.1 and older ignore `suitename` and `testname`, and their suite files need the line `<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">`.
-* TestNG 5.1 and older do not work with `forkJvm="false"`, because they can stop the JVM of Ant.
+* TestNG 7.12 and older do not work with `forkJvm="false"`, because a wrong option can make them stop Ant.
 * An attribute works only if your version of TestNG has the option for it. If it does not know the option, the task reports a failure.
 
 ## Tests with each version of TestNG
