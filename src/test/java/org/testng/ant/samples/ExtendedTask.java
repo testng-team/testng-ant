@@ -15,7 +15,7 @@ public class ExtendedTask extends TestNGAntTask {
   @Override
   protected List<String> createArguments() {
     List<String> arguments = super.createArguments();
-    for (String option : options.split(" ")) {
+    for (String option : options.split(" ", -1)) {
       arguments.add(0, option);
     }
     return arguments;

@@ -264,6 +264,8 @@ public class MyReporter implements IReporter {
 }
 ```
 
+The build fails if `classname`, or the `name` or the `value` of a property, is missing. An empty `value` is accepted, but TestNG then does not set the property.
+
 You have to consider though that for the moment only a limited set of property types are supported:
 
 - `String`

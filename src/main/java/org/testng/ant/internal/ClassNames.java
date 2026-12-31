@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Finds the names of the test classes from the paths of their class files or source files.
@@ -55,7 +56,7 @@ public final class ClassNames {
    *     then reports it.
    * @throws IllegalArgumentException if the file can be the one of several classes.
    */
-  public String nameOrPath(File file, File baseDirectory) {
+  public String nameOrPath(File file, @Nullable File baseDirectory) {
     String path = file.getAbsolutePath();
     int extension = path.lastIndexOf('.');
     if (extension < 0 || !path.substring(extension).matches("\\.(class|java)")) {
@@ -98,7 +99,7 @@ public final class ClassNames {
     return names;
   }
 
-  private String findClassIn(String directory, String path) {
+  private @Nullable String findClassIn(String directory, String path) {
     return path.startsWith(directory) ? findClass(path.substring(directory.length())) : null;
   }
 
@@ -107,10 +108,8 @@ public final class ClassNames {
     return path.endsWith(File.separator) ? path : path + File.separator;
   }
 
-  private String findClass(String relativePath) {
+  private @Nullable String findClass(String relativePath) {
     String resource = relativePath.replace(File.separatorChar, '/');
-    return classLoader.getResource(resource + ".class") != null
-        ? resource.replace('/', '.')
-        : null;
+    return classLoader.getResource(resource + ".class") != null ? resource.replace('/', '.') : null;
   }
 }

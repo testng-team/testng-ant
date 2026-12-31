@@ -15,9 +15,12 @@ public class TestNGConfigurerTest {
   @DataProvider
   public Object[][] wrongValues() {
     return new Object[][] {
-      wrong(configuration -> configuration.setThreadCount("many"), "threadCount needs a number: many"),
+      wrong(
+          configuration -> configuration.setThreadCount("many"),
+          "threadCount needs a number: many"),
       wrong(configuration -> configuration.setParallel("everything"), "everything"),
-      wrong(configuration -> configuration.setObjectFactory("java.lang.String"), "java.lang.String"),
+      wrong(
+          configuration -> configuration.setObjectFactory("java.lang.String"), "java.lang.String"),
       wrong(
           configuration ->
               configuration.setMethodSelectors(Collections.singletonList("org.example.NoPriority")),
