@@ -21,7 +21,7 @@ One jar now works with TestNG 4.4.7 to 8, on Ant 1.8.0 or higher and Java 8 or h
 ### Fixed
 
 - A space after a comma in `groups` and `excludedGroups` no longer splits the argument ([#9](https://github.com/testng-team/testng-ant/issues/9)).
-- The path of the test classes can contain a comma ([#12](https://github.com/testng-team/testng-ant/issues/12)).
+- The path of the test classes can contain a comma ([#12](https://github.com/testng-team/testng-ant/issues/12)). The task finds the name of each class from the class path and the directory of the `<fileset>`, and fails if a file can be the one of several classes.
 - Several `methodSelectors` reach TestNG. Before, it ignored them.
 - The values can contain any character, whatever the default charset is ([#25](https://github.com/testng-team/testng-ant/issues/25)).
 - `forkJvm="false"` without `verbose` no longer fails with a `NullPointerException` on a line of the `VerboseReporter` ([#26](https://github.com/testng-team/testng-ant/issues/26)).

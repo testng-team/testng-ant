@@ -59,7 +59,7 @@ Give the tests with one of `classfilesetref`, `xmlfilesetref`, `methods` or `tes
 | `dataProviderThreadCount` | The number of threads for the data providers with `parallel = true`. | 10 |
 | `suiteThreadPoolSize` | The number of suites to run at the same time. | 1 |
 | `configFailurePolicy` | After the failure of a configuration method, `skip` the tests that need it, or `continue`. | `skip` |
-| `skipFailedInvocationCounts` | If `true`, skip the next invocations of a method with an `invocationCount` after a failure. | `false` |
+| `skipFailedInvocationCounts` | If `true`, skip the next invocations of a method with an `invocationCount` after a failure. | The value of each suite file |
 | `randomizeSuites` | If `true`, ask TestNG to run the suites in a random order. TestNG 7.13.0 and 8.0.0-beta2 still run them in the given order. | `false` |
 | `objectFactory` | The class that creates the instances of the tests, an `ITestObjectFactory`. | |
 | `testRunnerFactory` | The class that creates the test runners, an `ITestRunnerFactory`. | |
@@ -153,7 +153,7 @@ TestNG can also run directly on classes, also supplied with a FileSet structure.
 
 ### Other resource collections
 
-The test classes can also come from any nested [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files, such as `<fileset>` or `<union>`. The build fails if a resource is not a file. The task keeps all their files, so they can be source files too. The compiled classes must still be on the classpath. For example, to run the tests of two source folders at once:
+The test classes can also come from any nested [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files, such as `<fileset>` or `<union>`. The build fails if a resource is not a file. The task keeps all their files, so they can be source files too. The compiled classes must still be on the classpath: the task runs the class of the class path that has the name of the file, and not the file itself. The name starts at the directory of the class path or of the `<fileset>` that has the file. Without one, the build fails if the path can be the one of several classes. For example, to run the tests of two source folders at once:
 
 ``` xml
 <testng classpathref="run.cp">
