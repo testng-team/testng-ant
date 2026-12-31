@@ -87,8 +87,7 @@ final class TestNGArguments {
         testng.setListenerClasses(loadListeners(value));
         break;
       case "-methodselectors":
-        // The task separates them with a semicolon.
-        for (String selector : split(value, "[,;]")) {
+        for (String selector : split(value, ",")) {
           addMethodSelector(testng, selector);
         }
         break;

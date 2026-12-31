@@ -18,7 +18,7 @@
         <ant.version>1.10.12</ant.version>
         <!-- We will need atleast TestNG 7.10.2 or higher. TestNG 8 needs Java 21, so this build compiles
              against TestNG 7. The CI also runs the tests with TestNG 8: see build.yml. -->
-        <testng.version>[7.10.2,8.0.0-alpha)</testng.version>
+        <testng.version>7.13.0</testng.version>
     </properties>
 
     <licenses>

@@ -562,7 +562,8 @@ public class TestNGAntTask extends Task {
     addStringIfNotBlank(argv, CommandLineArgs.EXCLUDED_GROUPS, m_excludedGroups);
     addFilesOfRCollection(argv, CommandLineArgs.TEST_CLASS, m_classFilesets);
     addListOfStringIfNotEmpty(argv, CommandLineArgs.LISTENER, m_listeners);
-    addListOfStringIfNotEmpty(argv, CommandLineArgs.METHOD_SELECTORS, m_methodselectors);
+    // TestNG 7 separates the listeners with a semicolon or a comma, and the selectors with a comma.
+    addArgumentsIfNotEmpty(argv, CommandLineArgs.METHOD_SELECTORS, m_methodselectors, ",");
     addStringIfNotNull(argv, CommandLineArgs.OBJECT_FACTORY, m_objectFactory);
     addStringIfNotNull(argv, CommandLineArgs.TEST_RUNNER_FACTORY, m_testRunnerFactory);
     addStringIfNotNull(argv, CommandLineArgs.PARALLEL, m_parallelMode);

@@ -28,7 +28,7 @@ public class TestNGArgumentsTest {
             "-groups", "a,b", "-excludegroups", "c",
             "-testclass", "target/test-classes/org/testng/ant/SimpleSample.class",
             "-listener", "org.testng.ant.samples.PrintingListener;org.testng.ant.MyReporter",
-            "-methodselectors", "org.example.First:1;org.example.Second:2",
+            "-methodselectors", "org.example.First:1,org.example.Second:2",
             "-objectfactory", ObjectFactorySample.class.getName(),
             "-parallel", "methods", "-configfailurepolicy", "continue",
             "-threadcount", "2", "-dataproviderthreadcount", "3", "-suitethreadpoolsize", "4",
