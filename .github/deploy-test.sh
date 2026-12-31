@@ -62,7 +62,7 @@ deploy() { # version origin: deploys to the local server, with the credentials b
   sed "s#https://central.sonatype.com#$2#" "$settings" > settings.xml
   ./mvnw -q org.codehaus.mojo:versions-maven-plugin:2.18.0:set -DnewVersion="$1" -DgenerateBackupPoms=false
   : > "$directory/requests"
-  ./mvnw -s settings.xml --no-transfer-progress clean deploy -Pdeploy -DskipTests -Dgpg.skip -Dmaven.install.skip \
+  ./mvnw -s settings.xml --no-transfer-progress clean deploy -Pdeploy -DskipTests -DskipITs -Dgpg.skip -Dmaven.install.skip \
     -Dmaven.repository.credentialScope=strict \
     -DcentralBaseUrl="$address" -DcentralSnapshotsUrl="$address/snapshots/" > "$directory/log" 2>&1
 }
