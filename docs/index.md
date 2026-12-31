@@ -3,7 +3,18 @@
 You define the TestNG ant task as follows:
 
 ``` xml
-<taskdef resource="testngtasks" classpath="testng.jar"/>
+<path id="testng.classpath">
+    <fileset dir="lib" includes="*.jar"/>
+</path>
+<taskdef resource="testngtasks" classpathref="testng.classpath"/>
+```
+
+Here, `lib` holds `testng-ant.jar`, `testng.jar` and the dependencies of TestNG.
+
+`testng-ant` 1.0.0 does not have the `testngtasks` resource. With that version, name the class:
+
+``` xml
+<taskdef name="testng" classname="org.testng.TestNGAntTask" classpathref="testng.classpath"/>
 ```
 
 This task runs TestNG tests and is always run in a forked JVM. It accepts the following attributes:
