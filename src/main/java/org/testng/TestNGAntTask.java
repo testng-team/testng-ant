@@ -581,9 +581,10 @@ public class TestNGAntTask extends Task {
     }
   }
 
+  /** The file can contain secrets, such as a property of a reporter: only its owner can read it. */
   private File createTempFile(String suffix) {
     try {
-      return File.createTempFile("testng", suffix);
+      return Files.createTempFile("testng", suffix).toFile();
     } catch (IOException e) {
       throw new BuildException("Cannot create a temporary file", e, getLocation());
     }

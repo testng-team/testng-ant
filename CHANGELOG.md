@@ -39,6 +39,10 @@ Next release: 2.0.0. One jar now works with TestNG 4.4.7 to 7.13, on Ant 1.10.0 
 - A `<reporter>` without `classname`, or with a property that has no name or no value, fails with a clear message ([#34](https://github.com/testng-team/testng-ant/pull/34)). Before, TestNG got the text `null`. An empty value stays accepted: TestNG does not set the property.
 - The documentation has all the attributes, and the right default values.
 
+### Security
+
+- On POSIX systems, only the owner can read the temporary files of the task. The configuration can contain secrets, such as the property of a reporter ([#45](https://github.com/testng-team/testng-ant/issues/45)).
+
 ## [1.0.0] - 2024-06-19
 
 The first release outside TestNG. It needs TestNG 7.10.2 or higher and Java 11 or higher.
