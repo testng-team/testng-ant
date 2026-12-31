@@ -201,11 +201,12 @@ public class AntOptionsTest extends AntBuildTest {
   @Test(dataProvider = "forks", description = "testng-ant#44")
   public void ignoresTheClassesOfTheTaskToNameAFile(String fork) {
     build.setProperty("fork", fork);
-    // The run halts without tests.
     build.run("class-of-the-task");
     assertThat(build.directory().resolve("testng-results.xml"))
         .content()
-        .contains("competing.org.testng.ant.samples.OutcomesSample");
+        .containsPattern(
+            "<class name=\"competing\\.org\\.testng\\.ant\\.samples\\.OutcomesSample\">\\s*"
+                + "<test-method [^>]*status=\"PASS\"");
   }
 
   @Test

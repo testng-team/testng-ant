@@ -9,7 +9,9 @@ Before 1.0.0, the task was in TestNG. The sections `TestNG x.y` have the version
 
 ## [Unreleased]
 
-Next release: 2.0.0. One jar now works with TestNG 4.4.7 to 7.13, on Ant 1.10.0 or higher and Java 8 or higher. The support of TestNG 8, which needs Java 21, is experimental: its last version is 8.0.0-beta2, and the tests run with it. The [README](README.md#tested-versions) says what is tested for each version.
+## [2.0.0] - 2026-12-31
+
+One jar now works with TestNG 4.4.7 to 7.13, on Ant 1.10.0 or higher and Java 8 or higher. The support of TestNG 8, which needs Java 21, is experimental: its last version is 8.0.0-beta2, and the tests run with it. The [README](README.md#tested-versions) says what is tested for each version.
 
 ### Added
 
@@ -290,7 +292,8 @@ The first version for which the changelog of TestNG names the task.
 
 - `groups`.
 
-[Unreleased]: https://github.com/testng-team/testng-ant/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/testng-team/testng-ant/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/testng-team/testng-ant/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/testng-team/testng-ant/releases/tag/v1.0.0
 [TestNG 7.13.0]: https://github.com/testng-team/testng/tree/v7.13.0
 [TestNG 7.10.0]: https://github.com/testng-team/testng/tree/7.10.0

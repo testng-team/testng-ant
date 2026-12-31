@@ -84,7 +84,7 @@ The logs are in `target/it/java-*/*/log.txt`.
 
 ## Jar location
 
-The releases are on [Maven Central](https://repo1.maven.org/maven2/org/testng/testng-ant/). The last one is 1.0.0: this page and the documentation are for 2.0.0, which is not released yet, and say how to [try its snapshot](docs/index.md#try-200-before-its-release). The [changelog](CHANGELOG.md) has the changes of each release, and [testng.org/testng-ant](https://testng.org/testng-ant/) has the documentation of the task.
+The releases are on [Maven Central](https://repo1.maven.org/maven2/org/testng/testng-ant/). The [changelog](CHANGELOG.md) has the changes of each release, and [testng.org/testng-ant](https://testng.org/testng-ant/) has the documentation of the task.
 
 This jar contains ONLY the TestNG Ant integration code alone. It is NOT a fat/uber jar that includes TestNG within it.
 TestNG jar needs to be explicitly provided in the CLASSPATH for the integration to work fine.
@@ -99,18 +99,18 @@ The workflows publish with [.github/maven-settings.xml](.github/maven-settings.x
 
 ### Releases
 
-First, complete [CHANGELOG.md](CHANGELOG.md), which has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For example, for 2.0.0:
+First, complete [CHANGELOG.md](CHANGELOG.md), which has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For example, for 2.1.0:
 
-* Rename `[Unreleased]` to `[2.0.0] - 2027-01-31`, with the date of the release, and remove its text "Next release: 2.0.0.".
+* Rename `[Unreleased]` to `[2.1.0] - 2027-01-31`, with the date of the release.
 * Add a new empty `[Unreleased]` section above it.
 * At the end of the file, replace the link of `[Unreleased]` with these two:
 
   ```text
-  [Unreleased]: https://github.com/testng-team/testng-ant/compare/v2.0.0...HEAD
-  [2.0.0]: https://github.com/testng-team/testng-ant/compare/v1.0.0...v2.0.0
+  [Unreleased]: https://github.com/testng-team/testng-ant/compare/v2.1.0...HEAD
+  [2.1.0]: https://github.com/testng-team/testng-ant/compare/v2.0.0...v2.1.0
   ```
 
-For 2.0.0, also remove the text about the unreleased version from this file, `docs/index.md`, `docs/sample.md` and `docs/sample-ivy.md`: `grep -rn "not released yet" README.md docs` finds it.
+Also change the version in `docs/index.md` and `docs/sample-ivy.md`: `grep -rn "2\.0\.0" docs` finds it.
 
 To use the changelog for the GitHub release, save a draft release for the new tag: the workflow publishes this draft. Without a draft, GitHub writes the notes from the pull requests.
 

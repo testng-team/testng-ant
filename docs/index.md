@@ -4,11 +4,11 @@ This task runs TestNG tests from an Ant build. It needs Ant 1.10.0, Java 8 and T
 
 The task is maintained on a [best-effort basis](https://github.com/testng-team/testng-ant#maintenance): there is no guarantee of a fix, of a release, or of support for a future version of TestNG. The versions that the README gives as tested work today.
 
-**This page is for `testng-ant` 2.0.0, which is not released yet.** The last release is 1.0.0: see [Use 1.0.0](#use-100). To try 2.0.0, use its [snapshot](#try-200-before-its-release).
+This page is for `testng-ant` 2.0.0. If you still have 1.0.0, see [Use 1.0.0](#use-100) and [Move from 1.0.0](#move-from-100).
 
 ## Install the task
 
-Put `testng-ant.jar` in your build, then define the task:
+Download [testng-ant-2.0.0.jar](https://repo1.maven.org/maven2/org/testng/testng-ant/2.0.0/testng-ant-2.0.0.jar) from Maven Central, for example to `lib/testng-ant.jar`. Then define the task:
 
 ``` xml
 <taskdef resource="testngtasks" classpath="lib/testng-ant.jar"/>
@@ -19,16 +19,6 @@ The class path of the task needs only `testng-ant.jar`. Put `testng.jar` and its
 If you keep `testng.jar` on the class path of the task, put `testng-ant.jar` before it: up to 7.9.0, `testng.jar` has its own older version of the task.
 
 The [sample](sample.md) is a complete build. [Another one](sample-ivy.md) downloads the jars with Apache Ivy.
-
-### Try 2.0.0 before its release
-
-The snapshot `org.testng:testng-ant:2.0.0-SNAPSHOT` changes with each commit, and is not for production. This Maven command downloads it:
-
-``` shell
-mvn dependency:get -Dartifact=org.testng:testng-ant:2.0.0-SNAPSHOT -Dtransitive=false -DremoteRepositories=https://central.sonatype.com/repository/maven-snapshots/
-```
-
-The jar is then in `~/.m2/repository/org/testng/testng-ant/2.0.0-SNAPSHOT`.
 
 ### Use 1.0.0
 

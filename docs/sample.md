@@ -1,6 +1,6 @@
 # Sample
 
-This sample is for `testng-ant` 2.0.0, which is not released yet: see [Install the task](index.md#install-the-task). It does not work with 1.0.0.
+This sample needs `testng-ant` 2.0.0 or higher: see [Install the task](index.md#install-the-task).
 
 This build compiles and runs a test class. It has these files:
 
