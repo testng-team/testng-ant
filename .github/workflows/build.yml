@@ -50,6 +50,9 @@ jobs:
       - name: 'Test the check of Maven Central'
         run: .github/central-check-test.sh
 
+      - name: 'Test the deployment with a local server'
+        run: .github/deploy-test.sh
+
       - name: 'Keep the logs of a failure'
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -76,6 +76,8 @@ TestNG jar needs to be explicitly provided in the CLASSPATH for the integration 
 
 Each push to `main` publishes the snapshot to `https://central.sonatype.com/repository/maven-snapshots/`, with the workflow `deploy.yml`. A push that changes only Markdown files does not. The workflow only runs from `main`, and skips a version that is not a snapshot.
 
+The workflows publish with [.github/maven-settings.xml](.github/maven-settings.xml). `.github/deploy-test.sh` runs the deployment of a snapshot and of a release with a local server and false credentials: use it after a change of Maven, of the publishing plugin or of these settings. The CI also runs it.
+
 ### Releases
 
 First, complete [CHANGELOG.md](CHANGELOG.md), and replace "not released yet" with the date. For 2.0.0, also remove the text about the unreleased version from this file, `docs/index.md` and `docs/sample.md`: `grep -rn "not released yet" README.md CHANGELOG.md docs` finds it. To use it for the GitHub release, save a draft release for the new tag: the workflow publishes this draft. Without a draft, GitHub writes the notes from the pull requests.
