@@ -8,8 +8,8 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 /**
- * Checks what each option of the task changes in a run. The CI runs these tests with TestNG 7, which
- * reads its command line, and with TestNG 8, which {@code TestNGArguments} configures.
+ * Checks what each option of the task changes in a run. The CI runs these tests with TestNG 7 and with
+ * TestNG 8.
  */
 public class OptionEffectsTest extends AntBuildTest {
 
@@ -66,6 +66,8 @@ public class OptionEffectsTest extends AntBuildTest {
       {"skip-failed-invocations-of-the-suite", "false", 1},
       {"skip-failed-invocations-of-the-task", "true", 1},
       {"skip-failed-invocations-of-the-task", "false", 1},
+      {"failed-invocations-of-the-task", "true", 3},
+      {"failed-invocations-of-the-task", "false", 3},
       {"failed-invocations", "true", 3},
       {"failed-invocations", "false", 3},
     };

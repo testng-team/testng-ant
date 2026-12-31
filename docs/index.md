@@ -88,7 +88,7 @@ Give the tests with one of `classfilesetref`, `xmlfilesetref`, `methods` or `tes
 | `dataProviderThreadCount` | The number of threads for the data providers with `parallel = true`. | 10 |
 | `suiteThreadPoolSize` | The number of suites to run at the same time. | 1 |
 | `configFailurePolicy` | After the failure of a configuration method, `skip` the tests that need it, or `continue`. | `skip` |
-| `skipFailedInvocationCounts` | If `true`, skip the next invocations of a method with an `invocationCount` after a failure. | The value of each suite file |
+| `skipFailedInvocationCounts` | If `true`, skip the next invocations of a method with an `invocationCount` after a failure. | The value of each suite file. Before TestNG 7.13, `false` does not replace it. |
 | `randomizeSuites` | If `true`, ask TestNG to run the suites in a random order. TestNG 7.13.0 and 8.0.0-beta2 still run them in the given order. | `false` |
 | `objectFactory` | The class that creates the instances of the tests, an `ITestObjectFactory`. | |
 | `testRunnerFactory` | The class that creates the test runners, an `ITestRunnerFactory`. | |
@@ -146,6 +146,17 @@ If TestNG stops before the end of the tests, the build fails, even without `halt
 With `forkJvm="false"`, a test that calls `System.exit` stops Ant, and the task cannot prevent it. Keep the default, `true`, for tests that you do not control.
 
 With another `suiteRunnerClass`, the task knows only the exit status of the JVM. A status from 1 to 15 is then a normal end of TestNG, so the task cannot tell a JVM that did not start from a failed test.
+
+## Extend the task
+
+A subclass of `org.testng.TestNGAntTask` can override `getSuiteFileNames()`, or `createArguments()` to change the arguments of TestNG:
+
+* With TestNG 7 and older, these arguments go to the command line of TestNG, so all its options work.
+* With TestNG 8, only the options of this task work. The run fails for any other option.
+
+Without its own `createArguments()`, the task does not use the command line of TestNG 7.13 or higher: it calls the public setters of TestNG.
+
+The main class of `suiteRunnerClass` gets one argument: `@` and the path of a file, with one argument of TestNG on each line, in the default charset.
 
 ## TestNG modes
 

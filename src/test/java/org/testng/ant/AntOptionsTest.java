@@ -217,8 +217,40 @@ public class AntOptionsTest extends AntBuildTest {
     // With dumpCommand, the file stays.
     Matcher file = Pattern.compile("TESTNG PASSED @(.*?) WHICH CONTAINS:").matcher(build.log());
     assertThat(file.find()).isTrue();
-    assertThat(Files.readAllLines(Paths.get(file.group(1)))).contains("accentué 日本");
+    assertThat(Files.readAllLines(Paths.get(file.group(1)))).contains("groups=accentué 日本");
     Files.delete(Paths.get(file.group(1)));
+  }
+
+  @DataProvider
+  public Object[][] forks() {
+    return new Object[][] {{"true"}, {"false"}};
+  }
+
+  @Test(dataProvider = "forks")
+  public void usesTheArgumentsOfASubclass(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("options", "passes -groups");
+    build.run("subclass");
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
+    assertThat(build.getProperty("failed")).isNull();
+  }
+
+  @Test(dataProvider = "forks")
+  public void acceptsTheOtherNameOfTheLogInASubclass(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("options", "2 -verbose passes -groups");
+    build.run("subclass");
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
+  }
+
+  @Test(dataProvider = "forks")
+  public void doesNotIgnoreAnUnknownArgumentOfASubclass(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("options", "value -unknown");
+    build.run("subclass");
+    assertThat(build.results()).isEmpty();
+    assertThat(build.getProperty("failed")).isEqualTo("true");
+    assertThat(build.log()).contains("-unknown");
   }
 
   @Test(dataProvider = "endings")
@@ -226,7 +258,7 @@ public class AntOptionsTest extends AntBuildTest {
     build.run(target);
     // The command, at the level verbose, has the paths of the arguments and of the status.
     Matcher files =
-        Pattern.compile("'(?:@|-Dtestng\\.ant\\.status\\.file=)(.*?)'").matcher(build.log());
+        Pattern.compile("'(?:-Dtestng\\.ant\\.status\\.file=)?([^']*testng\\d+(?:\\.status)?)'").matcher(build.log());
     for (int i = 0; i < 2; i++) {
       assertThat(files.find()).isTrue();
       assertThat(Paths.get(files.group(1))).doesNotExist();
