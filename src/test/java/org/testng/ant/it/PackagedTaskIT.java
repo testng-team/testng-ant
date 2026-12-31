@@ -92,6 +92,7 @@ public class PackagedTaskIT {
     for (Path library : libraries) {
       Files.copy(library, lib.resolve(library.getFileName()), REPLACE_EXISTING);
     }
+    Path jar = Files.copy(Paths.get(taskJar), work.resolve("testng-ant.jar"));
     Path log = work.resolve("log.txt");
 
     Process ant =
@@ -105,7 +106,7 @@ public class PackagedTaskIT {
                 "org.apache.tools.ant.Main",
                 "-f",
                 "src/it/build.xml",
-                "-Dtestng-ant.jar=" + taskJar,
+                "-Dtestng-ant.jar=" + jar,
                 "-Dtestng.version=" + testngVersion,
                 "-Dwork=" + work)
             .redirectErrorStream(true)

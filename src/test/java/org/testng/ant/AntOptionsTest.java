@@ -3,6 +3,11 @@ package org.testng.ant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.tools.ant.BuildException;
 import org.testng.ant.samples.broken.StopAfterOtherRunSample;
 import org.testng.annotations.DataProvider;
@@ -163,6 +168,13 @@ public class AntOptionsTest extends AntBuildTest {
   }
 
   @Test
+  public void refusesAFileOfSeveralClasses() {
+    assertThatThrownBy(() -> build.run("ambiguous-file"))
+        .isInstanceOf(BuildException.class)
+        .hasMessageContaining("src.a.b.Same, a.b.Same");
+  }
+
+  @Test
   public void acceptsAUnion() {
     build.run("union");
     assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
@@ -196,6 +208,40 @@ public class AntOptionsTest extends AntBuildTest {
         .containsExactly("OnlyHere.test passed", "OnlyHere.test passed");
     assertThat(build.tests()).containsExactly("My suite/Ant-test", "My sources/Ant-test");
     assertThat(build.directory().resolve("Project, Test/output")).isDirectory();
+  }
+
+  @Test
+  public void keepsTheArgumentsInAnotherCharset() throws IOException {
+    build.run("another-charset");
+    assertThat(build.results()).containsExactly("AccentsSample.runs passed");
+    // With dumpCommand, the file stays.
+    Matcher file = Pattern.compile("TESTNG PASSED @(.*?) WHICH CONTAINS:").matcher(build.log());
+    assertThat(file.find()).isTrue();
+    assertThat(Files.readAllLines(Paths.get(file.group(1)))).contains("accentué 日本");
+    Files.delete(Paths.get(file.group(1)));
+  }
+
+  @Test(dataProvider = "endings")
+  public void deletesTheTemporaryFiles(String target) {
+    build.run(target);
+    // The command, at the level verbose, has the paths of the arguments and of the status.
+    Matcher files =
+        Pattern.compile("'(?:@|-Dtestng\\.ant\\.status\\.file=)(.*?)'").matcher(build.log());
+    for (int i = 0; i < 2; i++) {
+      assertThat(files.find()).isTrue();
+      assertThat(Paths.get(files.group(1))).doesNotExist();
+    }
+  }
+
+  @DataProvider
+  public Object[][] endings() {
+    return new Object[][] {{"outcomes"}, {"stopped-exit"}};
+  }
+
+  @Test
+  public void acceptsTheLinesOfTheVerboseReporterInTheSameJvm() {
+    build.run("verbose-reporter-in-the-same-jvm");
+    assertThat(build.results()).containsExactly("AccentsSample.runs passed");
   }
 
   @Test

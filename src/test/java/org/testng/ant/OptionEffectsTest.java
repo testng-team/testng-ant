@@ -59,6 +59,28 @@ public class OptionEffectsTest extends AntBuildTest {
     assertThat(build.results()).containsExactlyInAnyOrder(expected);
   }
 
+  @DataProvider
+  public Object[][] failedInvocations() {
+    return new Object[][] {
+      {"skip-failed-invocations-of-the-suite", "true", 1},
+      {"skip-failed-invocations-of-the-suite", "false", 1},
+      {"skip-failed-invocations-of-the-task", "true", 1},
+      {"skip-failed-invocations-of-the-task", "false", 1},
+      {"failed-invocations", "true", 3},
+      {"failed-invocations", "false", 3},
+    };
+  }
+
+  @Test(dataProvider = "failedInvocations")
+  public void skipsTheFailedInvocations(String target, String fork, int calls) {
+    build.setProperty("fork", fork);
+    build.run(target);
+    assertThat(build.log().split("invocation called", -1)).hasSize(calls + 1);
+    assertThat(build.results())
+        .filteredOn("EffectsSample.invocation failed"::equals)
+        .hasSize(calls);
+  }
+
   @Test
   public void selectsTheSuiteFileInTheJar() {
     build.run("test-jar");

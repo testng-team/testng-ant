@@ -5,30 +5,27 @@ import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.Target;
 import org.apache.tools.ant.Task;
+import org.apache.tools.ant.launch.Locator;
 import org.apache.tools.ant.taskdefs.Execute;
 import org.apache.tools.ant.taskdefs.ExecuteWatchdog;
 import org.apache.tools.ant.taskdefs.LogOutputStream;
 import org.apache.tools.ant.taskdefs.PumpStreamHandler;
 import org.apache.tools.ant.types.*;
 import org.apache.tools.ant.types.resources.FileProvider;
+import org.apache.tools.ant.types.resources.FileResource;
 import org.apache.tools.ant.types.selectors.FilenameSelector;
 import org.testng.internal.ant.AntReporterConfig;
-import org.testng.internal.ant.ClassFiles;
+import org.testng.internal.ant.ClassNames;
 import org.testng.internal.ant.TestNGLauncher;
 
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
-import java.net.MalformedURLException;
-import java.net.URL;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.text.CharacterIterator;
-import java.text.StringCharacterIterator;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static java.lang.Boolean.TRUE;
 
@@ -523,60 +520,74 @@ public class TestNGAntTask extends Task {
       return;
     }
 
-    String fileName = "";
-    FileWriter fw = null;
-    BufferedWriter bw = null;
+    addTaskToClasspath();
+    // Another main class does not know the file of the status, and reads the default charset.
+    boolean ownLauncher = TestNGLauncher.class.getName().equals(m_mainClass);
+    File arguments = null;
+    File status = null;
     try {
-      File f = File.createTempFile("testng", "");
-      fileName = f.getAbsolutePath();
+      arguments = createTempFile("");
+      status = ownLauncher ? createTempFile(".status") : null;
+      writeArguments(arguments, argv, ownLauncher ? StandardCharsets.UTF_8 : Charset.defaultCharset());
+      printDebugInfo(arguments, argv);
+      cmd.createArgument().setValue("@" + arguments.getAbsolutePath());
+      if (ownLauncher) {
+        Environment.Variable property = new Environment.Variable();
+        property.setKey(TestNGLauncher.STATUS_FILE);
+        property.setValue(status.getAbsolutePath());
+        cmd.addSysproperty(property);
+      }
 
-      // If the user asked to see the command, preserve the file
-      if (!m_dump) {
-        f.deleteOnExit();
-      }
-      fw = new FileWriter(f);
-      bw = new BufferedWriter(fw);
-      for (String arg : argv) {
-        bw.write(arg);
-        bw.newLine();
-      }
-      bw.flush();
-    } catch (IOException e) {
-      log(e, Project.MSG_ERR);
+      ExecuteWatchdog watchdog = createWatchdog();
+      int exitValue = executeAsForked(cmd, watchdog);
+      boolean wasKilled = watchdog != null && watchdog.killedProcess();
+      actOnResult(ownLauncher ? readStatus(status, exitValue, wasKilled) : exitValue, wasKilled);
     } finally {
-      try {
-        if (bw != null) {
-          bw.close();
-        }
-        if (fw != null) {
-          fw.close();
-        }
-      } catch (IOException e) {
-        log(e, Project.MSG_ERR);
+      // If the user asked to see the command, preserve the file.
+      if (!m_dump) {
+        delete(arguments);
       }
+      delete(status);
     }
+  }
 
-    printDebugInfo(fileName);
-
-    createClasspath().setLocation(findJar(getClass()));
-    // A subclass can come from another jar.
-    createClasspath().setLocation(findJar(TestNGLauncher.class));
-
-    cmd.createArgument().setValue("@" + fileName);
-    // Another main class does not know this file, so the task has only the status of its JVM.
-    File statusFile = TestNGLauncher.class.getName().equals(m_mainClass) ? askForStatus(cmd) : null;
-
-    ExecuteWatchdog watchdog = createWatchdog();
-    boolean wasKilled = false;
-    int exitValue = executeAsForked(cmd, watchdog);
-    if (null != watchdog) {
-      wasKilled = watchdog.killedProcess();
+  private File createTempFile(String suffix) {
+    try {
+      return File.createTempFile("testng", suffix);
+    } catch (IOException e) {
+      throw new BuildException("Cannot create a temporary file", e, getLocation());
     }
-    if (null != statusFile) {
-      exitValue = readStatus(statusFile, exitValue, wasKilled);
-    }
+  }
 
-    actOnResult(exitValue, wasKilled);
+  private void writeArguments(File file, List<String> argv, Charset charset) {
+    try {
+      Files.write(file.toPath(), argv, charset);
+    } catch (IOException e) {
+      throw new BuildException("Cannot write the arguments of TestNG to " + file, e, getLocation());
+    }
+  }
+
+  private void delete(File file) {
+    if (file == null) {
+      return;
+    }
+    try {
+      Files.deleteIfExists(file.toPath());
+    } catch (IOException e) {
+      log("Cannot delete " + file + " before the end of Ant: " + e, Project.MSG_VERBOSE);
+      file.deleteOnExit();
+    }
+  }
+
+  /** Adds the task and its launcher. A subclass of the task can come from another jar. */
+  private void addTaskToClasspath() {
+    for (Class<?> type : new Class<?>[] {getClass(), TestNGLauncher.class}) {
+      File source = Locator.getClassSource(type);
+      if (source == null) {
+        throw new BuildException("Cannot find the jar or the directory of " + type, getLocation());
+      }
+      createClasspath().setLocation(source);
+    }
   }
 
   /**
@@ -584,8 +595,7 @@ public class TestNGAntTask extends Task {
    * of the tests, then those of the task and of Ant. So two runs share no state of TestNG.
    */
   private int runInThisJvm(List<String> argv) {
-    createClasspath().setLocation(findJar(getClass()));
-    createClasspath().setLocation(findJar(TestNGLauncher.class));
+    addTaskToClasspath();
     AntClassLoader loader =
         getProject()
             .createClassLoader(getClass().getClassLoader(), getJavaCommand().getClasspath());
@@ -611,21 +621,6 @@ public class TestNGAntTask extends Task {
     }
   }
 
-  /** Asks the launcher to write its status to a file, and returns this file. */
-  private File askForStatus(CommandlineJava cmd) {
-    try {
-      File file = File.createTempFile("testng", ".status");
-      file.deleteOnExit();
-      Environment.Variable property = new Environment.Variable();
-      property.setKey(TestNGLauncher.STATUS_FILE);
-      property.setValue(file.getAbsolutePath());
-      cmd.addSysproperty(property);
-      return file;
-    } catch (IOException e) {
-      throw new BuildException("Cannot create the file for the status of TestNG", e, getLocation());
-    }
-  }
-
   /**
    * Returns the status that the launcher wrote. Without it, the JVM stopped before the end: for
    * example TestNG is missing, or a test called {@code System.exit}. Then the status of the JVM can
@@ -644,8 +639,6 @@ public class TestNGAntTask extends Task {
       }
     } catch (IOException | NumberFormatException e) {
       log(e, Project.MSG_ERR);
-    } finally {
-      file.delete();
     }
     if (!wasKilled) {
       log("The JVM of the tests stopped with the status " + exitValue, Project.MSG_ERR);
@@ -662,7 +655,7 @@ public class TestNGAntTask extends Task {
     addFileIfFile(argv, "-testjar", m_testjar);
     addStringIfNotBlank(argv, "-groups", m_includedGroups);
     addStringIfNotBlank(argv, "-excludegroups", m_excludedGroups);
-    addFilesOfRCollection(argv, "-testclass", m_classFilesets);
+    addClasses(argv);
     addListOfStringIfNotEmpty(argv, "-listener", m_listeners);
     // TestNG 7 separates the listeners with a semicolon or a comma, and the selectors with a comma.
     addArgumentsIfNotEmpty(argv, "-methodselectors", m_methodselectors, ",");
@@ -718,13 +711,34 @@ public class TestNGAntTask extends Task {
     }
   }
 
-  private void addFilesOfRCollection(
-      List<String> argv, String name, List<ResourceCollection> resources) {
-    List<String> classes = new ArrayList<>();
-    for (String file : getFiles(resources)) {
-      classes.add(ClassFiles.nameOrPath(file));
+  private void addClasses(List<String> argv) {
+    List<FileProvider> files = getFileProviders(m_classFilesets);
+    if (files.isEmpty()) {
+      return;
     }
-    addArgumentsIfNotEmpty(argv, name, classes, ",");
+    Path classPath = new Path(getProject());
+    if (getJavaCommand().getClasspath() != null) {
+      classPath.append(getJavaCommand().getClasspath());
+    }
+    AntClassLoader loader =
+        getProject().createClassLoader(getClass().getClassLoader(), classPath);
+    loader.setParentFirst(false);
+    try {
+      ClassNames names = new ClassNames(classPath.list(), loader);
+      List<String> classes = 
+          files.stream()
+              .map(file -> names.nameOrPath(file.getFile(), getBaseDirectory(file)))
+              .collect(Collectors.toList());
+      addArgumentsIfNotEmpty(argv, "-testclass", classes, ",");
+    } catch (IllegalArgumentException e) {
+      throw new BuildException(e.getMessage(), e, getLocation());
+    } finally {
+      loader.cleanup();
+    }
+  }
+
+  private static File getBaseDirectory(FileProvider file) {
+    return file instanceof FileResource ? ((FileResource) file).getBaseDir() : null;
   }
 
   private void addListOfStringIfNotEmpty(List<String> argv, String name, List<String> arguments) {
@@ -780,7 +794,7 @@ public class TestNGAntTask extends Task {
 
   /** @return the list of the XML file names. This method can be overridden by subclasses. */
   protected List<String> getSuiteFileNames() {
-    return getFiles(m_xmlFilesets);
+    return getFiles(m_xmlFilesets).stream().map(File::getAbsolutePath).collect(Collectors.toList());
   }
 
   private void delegateCommandSystemProperties() {
@@ -801,7 +815,7 @@ public class TestNGAntTask extends Task {
     }
   }
 
-  private void printDebugInfo(String fileName) {
+  private void printDebugInfo(File arguments, List<String> argv) {
     if (m_dumpSys) {
       debug("* SYSTEM PROPERTIES *");
       Properties props = System.getProperties();
@@ -823,7 +837,8 @@ public class TestNGAntTask extends Task {
       }
     }
     if (m_dump) {
-      dumpCommand(fileName);
+      log("TESTNG PASSED @" + arguments + " WHICH CONTAINS:", Project.MSG_INFO);
+      argv.forEach(arg -> log("  " + arg, Project.MSG_INFO));
     }
   }
 
@@ -935,7 +950,7 @@ public class TestNGAntTask extends Task {
     Execute execute =
         new Execute(
             new TestNGLogSH(
-                this, Project.MSG_INFO, Project.MSG_WARN, (m_verbose == null || m_verbose < 5)),
+                this, Project.MSG_INFO, Project.MSG_WARN, isQuiet()),
             watchdog);
     execute.setCommandline(cmd.getCommandline());
     execute.setAntRun(getProject());
@@ -1042,79 +1057,6 @@ public class TestNGAntTask extends Task {
     return fs;
   }
 
-  private File findJar(Class<?> thisClass) {
-    String resource = thisClass.getName().replace('.', '/') + ".class";
-    URL url = thisClass.getClassLoader().getResource(resource);
-
-    if (null != url) {
-      String u = url.toString();
-      if (u.startsWith("jar:file:")) {
-        int pling = u.indexOf("!");
-        String jarName = u.substring(4, pling);
-
-        return new File(fromURI(jarName));
-      } else if (u.startsWith("file:")) {
-        int tail = u.indexOf(resource);
-        String dirName = u.substring(0, tail);
-
-        return new File(fromURI(dirName));
-      }
-    }
-
-    return null;
-  }
-
-  private String fromURI(String uri) {
-    URL url = null;
-    try {
-      url = new URL(uri);
-    } catch (MalformedURLException murle) {
-      // Gobble exceptions and do nothing.
-    }
-    if ((null == url) || !("file".equals(url.getProtocol()))) {
-      throw new IllegalArgumentException("Can only handle valid file: URIs");
-    }
-
-    StringBuilder buf = new StringBuilder(url.getHost());
-    if (buf.length() > 0) {
-      buf.insert(0, File.separatorChar).insert(0, File.separatorChar);
-    }
-
-    String file = url.getFile();
-    int queryPos = file.indexOf('?');
-    buf.append((queryPos < 0) ? file : file.substring(0, queryPos));
-
-    uri = buf.toString().replace('/', File.separatorChar);
-
-    if ((File.pathSeparatorChar == ';')
-        && uri.startsWith("\\")
-        && (uri.length() > 2)
-        && Character.isLetter(uri.charAt(1))
-        && (uri.lastIndexOf(':') > -1)) {
-      uri = uri.substring(1);
-    }
-
-    StringBuilder sb = new StringBuilder();
-    CharacterIterator iter = new StringCharacterIterator(uri);
-    for (char c = iter.first(); c != CharacterIterator.DONE; c = iter.next()) {
-      if (c == '%') {
-        char c1 = iter.next();
-        if (c1 != CharacterIterator.DONE) {
-          int i1 = Character.digit(c1, 16);
-          char c2 = iter.next();
-          if (c2 != CharacterIterator.DONE) {
-            int i2 = Character.digit(c2, 16);
-            sb.append((char) ((i1 << 4) + i2));
-          }
-        }
-      } else {
-        sb.append(c);
-      }
-    }
-
-    return sb.toString();
-  }
-
   /**
    * Returns the list of files corresponding to the resource collection
    *
@@ -1122,8 +1064,14 @@ public class TestNGAntTask extends Task {
    * @return the list of files corresponding to the resource collection
    * @throws BuildException if the resource collection is not a file resource
    */
-  private List<String> getFiles(List<ResourceCollection> resources) throws BuildException {
-    List<String> files = new ArrayList<>();
+  private List<File> getFiles(List<ResourceCollection> resources) throws BuildException {
+    return getFileProviders(resources).stream()
+        .map(FileProvider::getFile)
+        .collect(Collectors.toList());
+  }
+
+  private List<FileProvider> getFileProviders(List<ResourceCollection> resources) {
+    List<FileProvider> files = new ArrayList<>();
     for (ResourceCollection rc : resources) {
       for (Resource o : rc) {
         FileProvider provider = o.as(FileProvider.class);
@@ -1137,23 +1085,10 @@ public class TestNGAntTask extends Task {
         if (!file.exists()) {
           log("'" + o.toLongString() + "' does not exist", Project.MSG_VERBOSE);
         }
-        files.add(file.getAbsolutePath());
+        files.add(provider);
       }
     }
     return files;
-  }
-
-  private void dumpCommand(String fileName) {
-    log("TESTNG PASSED @" + fileName + " WHICH CONTAINS:", Project.MSG_INFO);
-    readAndPrintFile(fileName);
-  }
-
-  private void readAndPrintFile(String fileName) {
-    try {
-      Files.readAllLines(Paths.get(fileName)).forEach(line -> log("  " + line, Project.MSG_INFO));
-    } catch (IOException ex) {
-      log(ex, Project.MSG_ERR);
-    }
   }
 
   public void addConfiguredReporter(AntReporterConfig reporterConfig) {
@@ -1192,11 +1127,15 @@ public class TestNGAntTask extends Task {
     }
   }
 
+  private boolean isQuiet() {
+    return m_verbose == null || m_verbose < 5;
+  }
+
   @Override
   protected void handleOutput(String output) {
     if (output.startsWith(VERBOSE_PREFIX)) {
       // send everything from VerboseReporter to verbose level unless log level is > 4
-      log(output, m_verbose < 5 ? Project.MSG_VERBOSE : Project.MSG_INFO);
+      log(output, isQuiet() ? Project.MSG_VERBOSE : Project.MSG_INFO);
     } else {
       super.handleOutput(output);
     }

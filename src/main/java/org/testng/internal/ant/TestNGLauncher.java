@@ -3,7 +3,6 @@ package org.testng.internal.ant;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -197,8 +196,7 @@ public final class TestNGLauncher {
     List<String> result = new ArrayList<>();
     for (String arg : args) {
       if (arg.startsWith("@")) {
-        // The task writes this file with the default charset.
-        result.addAll(Files.readAllLines(Paths.get(arg.substring(1)), Charset.defaultCharset()));
+        result.addAll(Files.readAllLines(Paths.get(arg.substring(1)), StandardCharsets.UTF_8));
       } else {
         result.add(arg);
       }
