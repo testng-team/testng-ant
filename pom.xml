@@ -16,6 +16,9 @@
         <maven.compiler.source>11</maven.compiler.source>
         <maven.compiler.target>11</maven.compiler.target>
         <ant.version>1.10.12</ant.version>
+        <!-- We will need atleast TestNG 7.10.2 or higher. TestNG 8 needs Java 21, so this build compiles
+             against TestNG 7. The CI also runs the tests with TestNG 8: see build.yml. -->
+        <testng.version>7.13.0</testng.version>
     </properties>
 
     <licenses>
@@ -69,12 +72,10 @@
             <version>${ant.version}</version>
             <scope>provided</scope>
         </dependency>
-        <!-- We will need atleast TestNG 7.10.2 or higher.
-             TestNG 8 removes TestNG.privateMain, which TestNGAntTask calls, and needs Java 21. -->
         <dependency>
             <groupId>org.testng</groupId>
             <artifactId>testng</artifactId>
-            <version>[7.10.2,8.0.0-alpha)</version>
+            <version>${testng.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

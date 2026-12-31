@@ -1,7 +1,6 @@
 package org.testng.internal.ant;
 
-import org.testng.collections.Lists;
-
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -16,7 +15,7 @@ public class AntReporterConfig {
   protected String className;
 
   /** The properties of the reporter listener */
-  private final List<Property> properties = Lists.newArrayList();
+  private final List<Property> properties = new ArrayList<>();
 
   public void addProperty(Property property) {
     properties.add(property);
