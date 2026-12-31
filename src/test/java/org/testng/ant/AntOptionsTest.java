@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.apache.tools.ant.BuildException;
+import org.testng.ant.samples.broken.StopAfterOtherRunSample;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
@@ -147,10 +148,17 @@ public class AntOptionsTest extends AntBuildTest {
 
   @Test
   public void keepsTheRunsOfTheSameJvmApart() {
-    // The first run stops after the end of the second one, which must not hide it.
-    assertThatThrownBy(() -> build.run("parallel-in-the-same-jvm"))
-        .isInstanceOf(BuildException.class)
-        .hasMessageContaining("TestNG stopped before the end of the tests");
+    // The first run waits for the end of the second one, and stops. The second one must not hide it.
+    System.setProperty(StopAfterOtherRunSample.DIRECTORY, build.directory().toString());
+    try {
+      assertThatThrownBy(() -> build.run("parallel-in-the-same-jvm"))
+          .isInstanceOf(BuildException.class)
+          .hasMessageContaining("TestNG stopped before the end of the tests");
+    } finally {
+      System.clearProperty(StopAfterOtherRunSample.DIRECTORY);
+    }
+    assertThat(build.directory().resolve("other-ended")).exists();
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
     assertThat(build.getProperty("other-failed")).isNull();
   }
 
