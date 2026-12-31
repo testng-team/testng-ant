@@ -27,7 +27,7 @@ fi
 target=$root/target/it/java-$java
 rm -rf "$target"
 mkdir -p "$target"
-copy org.apache.ant ant 1.10.15 "$target/ant" || exit 1
+copy org.apache.ant ant 1.10.18 "$target/ant" || exit 1
 
 copy_all() { # directory groupId:artifactId:version...
   local directory=$1 dependency

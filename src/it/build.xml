@@ -98,6 +98,8 @@
         <antcall target="ant-jvm-wrong-option"/>
         <antcall target="ant-jvm"/>
         <antcall target="ant-jvm-refused"/>
+        <antcall target="another-testng"/>
+        <antcall target="another-testng-in-ant-jvm"/>
 
         <!-- run.sh needs this file: an exit of the JVM with the status 0 is not a success. -->
         <touch file="${work}/finished"/>
@@ -127,6 +129,34 @@
             <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
         </testng>
         <expect run="ant-jvm" methods="" failed="true" skipped="false"/>
+    </target>
+
+    <!-- The class path of the task has another TestNG, which fails when a run loads it. -->
+    <target name="another-testng-task">
+        <mkdir dir="${work}/other"/>
+        <javac srcdir="other" destdir="${work}/other" includeantruntime="false"/>
+        <taskdef name="testng-beside-another" classname="org.testng.TestNGAntTask">
+            <classpath>
+                <pathelement location="${work}/other"/>
+                <pathelement location="${testng-ant.jar}"/>
+            </classpath>
+        </taskdef>
+    </target>
+    <target name="another-testng" depends="another-testng-task">
+        <testng-beside-another classpathref="tests" outputdir="${work}/output/another" groups="passes"
+                               failureproperty="another.failed" skippedproperty="another.skipped">
+            <sysproperty key="ran" value="${work}/another.txt"/>
+            <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
+        </testng-beside-another>
+        <expect run="another" methods="passes" failed="false" skipped="false"/>
+    </target>
+    <target name="another-testng-in-ant-jvm" depends="another-testng-task" unless="ant-jvm.refused">
+        <delete file="${work}/ant-jvm.txt"/>
+        <testng-beside-another forkjvm="false" classpathref="tests" outputdir="${work}/output/another"
+                               groups="passes" failureproperty="ant-jvm.failed" skippedproperty="ant-jvm.skipped">
+            <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
+        </testng-beside-another>
+        <expect run="ant-jvm" methods="passes" failed="false" skipped="false"/>
     </target>
 
     <!-- The command line of TestNG 7.12 and older calls System.exit for this value. -->
