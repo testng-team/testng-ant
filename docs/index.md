@@ -59,7 +59,7 @@ Give the tests with one of `classfilesetref`, `xmlfilesetref`, `methods` or `tes
 | `dataProviderThreadCount` | The number of threads for the data providers with `parallel = true`. | 10 |
 | `suiteThreadPoolSize` | The number of suites to run at the same time. | 1 |
 | `configFailurePolicy` | After the failure of a configuration method, `skip` the tests that need it, or `continue`. | `skip` |
-| `skipFailedInvocationCounts` | If `true`, skip the next invocations of a method with an `invocationCount` after a failure. | `false` |
+| `skipFailedInvocationCounts` | If `true`, skip the next invocations of a method with an `invocationCount` after a failure. | The value of each suite file |
 | `randomizeSuites` | If `true`, ask TestNG to run the suites in a random order. TestNG 7.13.0 and 8.0.0-beta2 still run them in the given order. | `false` |
 | `objectFactory` | The class that creates the instances of the tests, an `ITestObjectFactory`. | |
 | `testRunnerFactory` | The class that creates the test runners, an `ITestRunnerFactory`. | |
