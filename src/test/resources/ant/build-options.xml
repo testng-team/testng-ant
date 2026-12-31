@@ -6,63 +6,86 @@
         <pathelement path="${java.class.path}"/>
     </path>
     <fileset id="outcomes" dir="target/test-classes" includes="**/samples/OutcomesSample.class"/>
+    <fileset id="percentage" dir="target/test-classes" includes="**/samples/PercentageSample.class"/>
+
+    <!-- The test sets the property output: see AntBuild. -->
+    <presetdef name="run">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="${output}"
+                listeners="org.testng.ant.samples.PrintingListener"/>
+    </presetdef>
 
     <target name="outcomes">
-        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
-                failureproperty="failed" skippedproperty="skipped"/>
+        <run classfilesetref="outcomes" failureproperty="failed" skippedproperty="skipped"/>
     </target>
 
     <target name="groups">
-        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
+        <run classfilesetref="outcomes"
                 groups="passes,skips" excludedgroups="skips" suitename="my-suite" testname="my-test" verbose="2"
-                parallel="methods" threadcount="2" listeners="org.testng.ant.samples.PrintingListener"
+                parallel="methods" threadcount="2"
                 haltonfailure="true" haltonskipped="true"/>
     </target>
 
     <target name="methods">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" haltonfailure="true"
-                methods="org.testng.ant.samples.OutcomesSample.passes"/>
+        <run haltonfailure="true" methods="org.testng.ant.samples.OutcomesSample.passes"/>
     </target>
 
     <target name="suite">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" haltonfailure="true"
-                listeners="org.testng.ant.samples.PrintingListener">
+        <run haltonfailure="true">
             <xmlfileset dir="src/test/resources/ant" includes="suite.xml"/>
-        </testng>
+        </run>
     </target>
 
-    <target name="halt">
-        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
-                haltonfailure="true"/>
+    <!-- Each result with its attributes: the property, or the end of the build after the target on-halt. -->
+    <target name="on-halt">
+        <property name="halted.status" value="${testng.returncode}"/>
+        <property name="halted.output" value="${testng.outputdir}"/>
+    </target>
+    <target name="halt-on-failure">
+        <run classfilesetref="outcomes" haltonfailure="true" onhalttarget="on-halt" failureproperty="failed"/>
+    </target>
+    <target name="halt-on-skipped">
+        <run classfilesetref="outcomes" groups="skips" haltonskipped="true" onhalttarget="on-halt"/>
+    </target>
+    <target name="halt-on-percentage">
+        <run classfilesetref="percentage" haltonfsp="true" onhalttarget="on-halt"/>
+    </target>
+    <target name="halt-without-tests">
+        <run classfilesetref="outcomes" groups="missing" haltonfailure="true" onhalttarget="on-halt"/>
+    </target>
+    <target name="percentage">
+        <run classfilesetref="percentage" haltonfailure="true" haltonskipped="true" fspproperty="fsp"/>
+    </target>
+    <target name="missing-halt-target">
+        <run classfilesetref="outcomes" onhalttarget="missing"/>
+    </target>
+    <target name="nothing-to-run">
+        <run/>
+    </target>
+    <target name="only-groups">
+        <run groups="passes" methods="org.testng.ant.samples.OutcomesSample.passes"/>
     </target>
 
     <!-- testng-ant#9 -->
     <target name="groups-of-each-test">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" haltonfailure="true"
-                groups="passes" excludedgroups="fails, skips" listeners="org.testng.ant.samples.PrintingListener">
+        <run haltonfailure="true" groups="passes" excludedgroups="fails, skips">
             <xmlfileset dir="src/test/resources/ant" includes="two-tests.xml"/>
-        </testng>
+        </run>
     </target>
 
     <!-- testng-ant#10 -->
     <target name="aborted">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant">
+        <run>
             <classfileset dir="target/test-classes" includes="**/broken/NoInstanceSample.class"/>
-        </testng>
-    </target>
-    <target name="aborted-with-property">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" failureproperty="failed">
-            <classfileset dir="target/test-classes" includes="**/broken/NoInstanceSample.class"/>
-        </testng>
+        </run>
     </target>
     <target name="aborted-in-the-same-jvm">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" forkjvm="false">
+        <run forkjvm="false">
             <classfileset dir="target/test-classes" includes="**/broken/NoInstanceSample.class"/>
-        </testng>
+        </run>
     </target>
     <!-- Each of these stops TestNG, or keeps it from starting. The property fork selects the JVM. -->
     <presetdef name="stopped">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" failureproperty="failed"/>
+        <run failureproperty="failed"/>
     </presetdef>
     <target name="stopped-no-instance">
         <stopped forkjvm="${fork}">
@@ -97,57 +120,58 @@
     </target>
     <target name="parallel-in-the-same-jvm">
         <parallel>
-            <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" forkjvm="false">
-                <classfileset dir="target/test-classes" includes="**/broken/SlowNoInstanceSample.class"/>
-            </testng>
-            <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false"
-                    outputdir="target/ant/parallel" forkjvm="false" groups="passes" failureproperty="other-failed"/>
+            <run forkjvm="false">
+                <classfileset dir="target/test-classes" includes="**/broken/StopAfterOtherRunSample.class"/>
+            </run>
+            <sequential>
+                <waitfor maxwait="60" maxwaitunit="second" checkevery="50">
+                    <available file="${output}/first-started"/>
+                </waitfor>
+                <run classfilesetref="outcomes" outputdir="${output}/parallel" forkjvm="false" groups="passes" failureproperty="other-failed"/>
+                <touch file="${output}/other-ended"/>
+            </sequential>
         </parallel>
     </target>
     <target name="no-tests">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" failureproperty="failed">
+        <run failureproperty="failed">
             <classfileset dir="target/test-classes" includes="missing/*.class"/>
-        </testng>
-        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
-                groups="missing" failureproperty="failed-group"/>
+        </run>
+        <run classfilesetref="outcomes" groups="missing" failureproperty="failed-group"/>
     </target>
     <target name="timeout">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" timeout="3000">
+        <run timeout="3000">
             <classfileset dir="target/test-classes" includes="**/broken/EndlessSample.class"/>
-        </testng>
+        </run>
     </target>
 
     <!-- testng-ant#11 -->
     <target name="source-files">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" groups="passes"
-                haltonfailure="true">
+        <run groups="passes" haltonfailure="true">
             <fileset dir="src/test/java/org/testng/ant/samples" includes="OutcomesSample.java"/>
             <fileset dir="src/test/java/org/testng/ant" includes="SimpleSample.java"/>
-        </testng>
+        </run>
     </target>
 
     <target name="union">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" groups="passes"
-                haltonfailure="true">
+        <run groups="passes" haltonfailure="true">
             <union>
                 <fileset dir="target/test-classes" includes="**/samples/OutcomesSample.class"/>
                 <fileset dir="target/test-classes" includes="**/samples/Outcomes*.class"/>
             </union>
-        </testng>
+        </run>
     </target>
     <target name="not-a-file">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant">
+        <run>
             <resources>
                 <string value="org.testng.ant.samples.OutcomesSample"/>
             </resources>
-        </testng>
+        </run>
     </target>
 
     <!-- testng-ant#12 -->
     <target name="comma-and-space">
-        <property name="project" location="target/Project, Test"/>
         <!-- No other directory of the class path has this class. -->
-        <echo file="${project}/src/org/example/OnlyHere.java"><![CDATA[/* package wrong; */
+        <echo file="${output}/Project, Test/src/org/example/OnlyHere.java"><![CDATA[/* package wrong; */
 package org.example;
 
 public class OnlyHere {
@@ -155,29 +179,25 @@ public class OnlyHere {
   public void test() {}
 }
 ]]></echo>
-        <mkdir dir="${project}/classes"/>
-        <javac srcdir="${project}/src" destdir="${project}/classes" classpathref="tests" includeantruntime="false"/>
+        <mkdir dir="${output}/Project, Test/classes"/>
+        <javac srcdir="${output}/Project, Test/src" destdir="${output}/Project, Test/classes" classpathref="tests" includeantruntime="false"/>
         <path id="comma-tests">
-            <pathelement location="${project}/classes"/>
+            <pathelement location="${output}/Project, Test/classes"/>
             <path refid="tests"/>
         </path>
-        <testng classpathref="comma-tests" usedefaultlisteners="false" outputdir="${project}/output"
+        <run classpathref="comma-tests" outputdir="${output}/Project, Test/output"
                 haltonfailure="true" suitename="My suite">
-            <classfileset dir="${project}/classes"/>
-        </testng>
-        <testng classpathref="comma-tests" usedefaultlisteners="false" outputdir="${project}/output"
+            <classfileset dir="${output}/Project, Test/classes"/>
+        </run>
+        <run classpathref="comma-tests" outputdir="${output}/Project, Test/output"
                 haltonfailure="true" suitename="My sources">
-            <fileset dir="${project}/src"/>
-        </testng>
+            <fileset dir="${output}/Project, Test/src"/>
+        </run>
     </target>
 
-    <target name="unknown-listener">
-        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
-                groups="passes" haltonfailure="true" listeners="org.example.Missing"/>
-    </target>
 
     <target name="same-jvm">
-        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
+        <run classfilesetref="outcomes"
                 forkjvm="false" groups="passes,skips" skippedproperty="skipped" haltonfailure="true"/>
     </target>
 </project>

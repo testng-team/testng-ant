@@ -40,7 +40,7 @@ public class EffectsSample {
 
   @BeforeMethod(groups = "configuration", onlyForGroups = "configuration")
   public void configure() {
-    System.out.println("configure");
+    System.out.println("configure called");
     throw new IllegalStateException("expected");
   }
 

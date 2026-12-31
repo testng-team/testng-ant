@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.apache.tools.ant.BuildException;
-import org.apache.tools.ant.BuildFileRule;
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
@@ -13,37 +11,72 @@ import org.testng.annotations.Test;
  * Checks what each option of the task changes in a run. The CI runs these tests with TestNG 7, which
  * reads its command line, and with TestNG 8, which {@code TestNGArguments} configures.
  */
-public class OptionEffectsTest {
+public class OptionEffectsTest extends AntBuildTest {
 
-  private BuildFileRule rule;
+  public OptionEffectsTest() {
+    super("build-effects.xml");
+  }
 
-  @BeforeMethod
-  public void configureProject() {
-    rule = new BuildFileRule();
-    rule.configureProject("src/test/resources/ant/build-effects.xml");
+  @DataProvider
+  public Object[][] messages() {
+    return new Object[][] {
+      {"reporter", "reporter label=*insert* enabled=true"},
+      {"object-factory", "factory creates OutcomesSample"},
+      {"test-runner-factory", "runner for made"},
+    };
+  }
+
+  @Test(dataProvider = "messages")
+  public void usesTheClass(String target, String expected) {
+    build.run(target);
+    assertThat(build.log()).containsOnlyOnce(expected);
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
   }
 
   @DataProvider
   public Object[][] effects() {
     return new Object[][] {
-      {"reporter", "reporter label=*insert* enabled=true"},
-      {"test-jar", "started passes in from-file/passing"},
-      {"object-factory", "factory creates OutcomesSample"},
-      {"test-runner-factory", "runner for made"},
-      {"method-selectors", "Total tests run: 1, Passes: 1, Failures: 0, Skips: 0"},
-      {"parallel-methods", "Total tests run: 2, Passes: 2, Failures: 0, Skips: 0"},
-      {"data-provider-threads", "Total tests run: 2, Passes: 2, Failures: 0, Skips: 0"},
-      {"suite-threads", "started suite in parallel 2/test"},
-      {"skip-failed-invocations", "Total tests run: 3, Passes: 0, Failures: 1, Skips: 2"},
-      {"configuration-skip", "Configuration Failures: 1, Skips: 1"},
-      {"configuration-continue", "Configuration Failures: 2, Skips: 0"},
+      effect("test-jar", "OutcomesSample.passes passed"),
+      effect("method-selectors", "OutcomesSample.passes passed"),
+      effect("parallel-methods", "EffectsSample.first passed", "EffectsSample.second passed"),
+      effect("data-provider-threads", "EffectsSample.row passed", "EffectsSample.row passed"),
+      effect("suite-threads", "EffectsSample.suite passed", "EffectsSample.suite passed"),
+      effect(
+          "skip-failed-invocations",
+          "EffectsSample.invocation failed",
+          "EffectsSample.invocation skipped",
+          "EffectsSample.invocation skipped"),
     };
   }
 
+  private static Object[] effect(String target, String... results) {
+    return new Object[] {target, results};
+  }
+
   @Test(dataProvider = "effects")
-  public void changesTheRun(String target, String expected) {
-    rule.executeTarget(target);
-    assertThat(rule.getLog()).contains(expected);
+  public void changesTheResults(String target, String[] expected) {
+    build.run(target);
+    assertThat(build.results()).containsExactlyInAnyOrder(expected);
+  }
+
+  @Test
+  public void selectsTheSuiteFileInTheJar() {
+    build.run("test-jar");
+    assertThat(build.tests()).containsExactly("from-file/passing");
+  }
+
+  @DataProvider
+  public Object[][] configurationPolicies() {
+    return new Object[][] {{"configuration-skip", 1}, {"configuration-continue", 2}};
+  }
+
+  @Test(dataProvider = "configurationPolicies")
+  public void appliesTheConfigurationPolicy(String target, int calls) {
+    build.run(target);
+    assertThat(build.log().split("configure called", -1)).hasSize(calls + 1);
+    assertThat(build.results())
+        .containsExactlyInAnyOrder(
+            "EffectsSample.configured1 skipped", "EffectsSample.configured2 skipped");
   }
 
   @DataProvider
@@ -53,28 +86,29 @@ public class OptionEffectsTest {
 
   @Test(dataProvider = "oneThread")
   public void runsOneAfterTheOther(String target) {
-    assertThatThrownBy(() -> rule.executeTarget(target))
+    assertThatThrownBy(() -> build.run(target))
         .isInstanceOf(BuildException.class)
         .hasMessage("The tests failed.");
   }
 
   @Test
   public void selectsTheTestsByName() {
-    rule.executeTarget("test-names");
-    assertThat(rule.getLog()).contains("in named/two").doesNotContain("in named/one");
+    build.run("test-names");
+    assertThat(build.tests()).containsExactly("named/two");
   }
 
   @Test
   public void failsForAMissedTestName() {
-    assertThatThrownBy(() -> rule.executeTarget("missed-test-names"))
+    assertThatThrownBy(() -> build.run("missed-test-names"))
         .isInstanceOf(BuildException.class);
-    assertThat(rule.getFullLog()).contains("three").doesNotContain("started");
+    assertThat(build.log()).contains("three");
+    assertThat(build.results()).isEmpty();
   }
 
   @Test
   public void ignoresAMissedTestName() {
-    rule.executeTarget("ignored-test-names");
-    assertThat(rule.getLog()).contains("in named/two").doesNotContain("in named/one");
+    build.run("ignored-test-names");
+    assertThat(build.tests()).containsExactly("named/two");
   }
 
   @DataProvider
@@ -87,20 +121,23 @@ public class OptionEffectsTest {
 
   @Test(dataProvider = "wrongValues")
   public void failsForAWrongValue(String target, String expected) {
-    assertThatThrownBy(() -> rule.executeTarget(target)).isInstanceOf(BuildException.class);
-    assertThat(rule.getFullLog()).contains(expected).doesNotContain("started");
+    assertThatThrownBy(() -> build.run(target)).isInstanceOf(BuildException.class);
+    assertThat(build.log()).contains(expected);
+    assertThat(build.results()).isEmpty();
   }
 
   @Test
   public void startsTheSuiteRunnerClass() {
-    rule.executeTarget("suite-runner-class");
-    assertThat(rule.getLog()).contains("custom runner, file=true").doesNotContain("started");
-    assertThat(rule.getProject().getProperty("skipped")).isEqualTo("true");
+    build.run("suite-runner-class");
+    assertThat(build.log()).contains("custom runner, file=true");
+    assertThat(build.results()).isEmpty();
+    assertThat(build.getProperty("skipped")).isEqualTo("true");
   }
 
   @Test
   public void ignoresTheSuiteRunnerClassInTheSameJvm() {
-    rule.executeTarget("suite-runner-class-in-the-same-jvm");
-    assertThat(rule.getFullLog()).doesNotContain("custom runner");
+    build.run("suite-runner-class-in-the-same-jvm");
+    assertThat(build.log()).doesNotContain("custom runner");
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
   }
 }

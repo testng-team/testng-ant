@@ -11,7 +11,7 @@
     <property name="samples" value="org.testng.ant.samples"/>
 
     <presetdef name="run">
-        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" haltonfailure="true"
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="${output}" haltonfailure="true"
                 listeners="org.testng.ant.samples.PrintingListener"/>
     </presetdef>
 
@@ -25,11 +25,11 @@
     </target>
 
     <target name="test-jar">
-        <jar destfile="target/ant/tests.jar">
+        <jar destfile="${output}/tests.jar">
             <zipfileset file="src/test/resources/ant/suite.xml" fullpath="suites/in-jar.xml"/>
             <fileset dir="target/test-classes" includes="**/samples/OutcomesSample.class"/>
         </jar>
-        <run testjar="target/ant/tests.jar" xmlpathinjar="suites/in-jar.xml"/>
+        <run testjar="${output}/tests.jar" xmlpathinjar="suites/in-jar.xml"/>
     </target>
 
     <target name="test-names">
