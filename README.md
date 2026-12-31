@@ -39,6 +39,8 @@ With Java 21 or higher, each build checks the code, and fails when one of these 
 * [google-java-format](https://github.com/google/google-java-format), through Spotless. `./mvnw spotless:apply` formats the code.
 * [Error Prone](https://errorprone.info) and [NullAway](https://github.com/uber/NullAway). A warning also fails the build.
 
+NullAway checks the code of this project. TestNG is also in the package `org.testng`, so NullAway reads its methods as if they said where null is possible. The older versions of TestNG do not: a green check says nothing about what they return or accept, and the [tests with each version](#supported-versions) do. If TestNG accepts or returns null where NullAway refuses it, put `@SuppressWarnings("NullAway")` on the method, with the reason. The task needs neither these tools nor `@Nullable` at run time, and the tests of the old versions run without them.
+
 With an older Java, the build skips them. The CI always runs them.
 
 ## Tests

@@ -21,6 +21,8 @@ public class OptionEffectsTest extends AntBuildTest {
   public Object[][] messages() {
     return new Object[][] {
       {"reporter", "reporter label=*insert* enabled=true"},
+      // TestNG does not call the setter for an empty value.
+      {"reporter-with-empty-value", "reporter label=null enabled=true"},
       {"object-factory", "factory creates OutcomesSample"},
       {"test-runner-factory", "runner for made"},
     };

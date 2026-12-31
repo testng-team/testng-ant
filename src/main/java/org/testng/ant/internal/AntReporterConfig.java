@@ -27,16 +27,21 @@ public class AntReporterConfig {
     this.className = className;
   }
 
-  /** Returns the value of the {@code -reporter} option of TestNG. */
+  /**
+   * Returns the value of the {@code -reporter} option of TestNG.
+   *
+   * @throws BuildException if the class, or the name or the value of a property, is missing. An
+   *     empty value is accepted: TestNG then does not set the property.
+   */
   public String serialize() {
-    if (className == null) {
+    if (className == null || className.trim().isEmpty()) {
       throw new BuildException("The element <reporter> needs the attribute classname");
     }
     if (properties.isEmpty()) {
       return className;
     }
     return properties.stream()
-        .map(property -> property.name + "=" + property.value)
+        .map(Property::serialize)
         .collect(Collectors.joining(",", className + ":", ""));
   }
 
@@ -50,6 +55,17 @@ public class AntReporterConfig {
 
     public void setValue(String value) {
       this.value = value;
+    }
+
+    private String serialize() {
+      if (name == null || name.trim().isEmpty()) {
+        throw new BuildException("A <property> of <reporter> needs the attribute name");
+      }
+      if (value == null) {
+        throw new BuildException(
+            "The property " + name + " of <reporter> needs the attribute value");
+      }
+      return name + "=" + value;
     }
   }
 }

@@ -28,7 +28,7 @@ One jar now works with TestNG 4.4.7 to 8, on Ant 1.10.0 or higher and Java 8 or 
 - Several `methodSelectors` reach TestNG. Before, it ignored them.
 - The values can contain any character, whatever the default charset is ([#25](https://github.com/testng-team/testng-ant/issues/25)).
 - `forkJvm="false"` without `verbose` no longer fails with a `NullPointerException` on a line of the `VerboseReporter` ([#26](https://github.com/testng-team/testng-ant/issues/26)).
-- A `<reporter>` without `classname` fails with a clear message.
+- A `<reporter>` without `classname`, or with a property that has no name or no value, fails with a clear message ([#34](https://github.com/testng-team/testng-ant/pull/34)). Before, TestNG got the text `null`. An empty value stays accepted: TestNG does not set the property.
 - The documentation has all the attributes, and the right default values.
 
 ## 1.0.0 (2024-06-19)
