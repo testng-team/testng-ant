@@ -1,0 +1,274 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      releaseVersion:
+        description: 'Release version (e.g. 1.0.0). Defaults to the current version without -SNAPSHOT.'
+        required: false
+        default: ''
+      nextVersion:
+        description: 'Next development version (e.g. 1.0.1-SNAPSHOT). Defaults to the release patch + 1, with -SNAPSHOT.'
+        required: false
+        default: ''
+      resumeTag:
+        description: 'Recovery only: the tag (e.g. v1.0.1) of a release that stopped after its push. Does only what is missing: the deploy, the next development version, the GitHub release. releaseVersion is ignored.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      RESUME_TAG: ${{ github.event.inputs.resumeTag }}
+    steps:
+      - name: Validate resumeTag
+        if: env.RESUME_TAG != ''
+        run: |
+          # Only a release tag can be resumed: vMAJOR.MINOR.PATCH, never a SNAPSHOT.
+          if ! printf '%s' "$RESUME_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::resumeTag must be a release tag such as v1.0.1, not '$RESUME_TAG'"; exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # The branch the workflow is dispatched from (main, or a maintenance branch such as
+          # 1.0.x), or the tag to resume. Both fully qualified: with a bare name, checkout
+          # prefers a branch over a tag of the same name.
+          ref: ${{ github.event.inputs.resumeTag != '' && format('refs/tags/{0}', github.event.inputs.resumeTag) || github.ref }}
+          fetch-depth: 0
+
+      - name: Setup Java and Maven
+        uses: actions/setup-java@v6
+        with:
+          java-version: '11'
+          distribution: 'temurin'
+          server-id: central
+          server-username: NEXUS_USERNAME
+          server-password: NEXUS_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
+
+      - name: Configure Git identity
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      - name: Resolve and validate versions
+        id: versions
+        env:
+          RELEASE_INPUT: ${{ github.event.inputs.releaseVersion }}
+          NEXT_INPUT: ${{ github.event.inputs.nextVersion }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          CURRENT="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
+          echo "Current project version: $CURRENT"
+
+          if [ -n "$RESUME_TAG" ]; then
+            # The checkout is the tag: its pom already carries the released version.
+            if [ "v${CURRENT}" != "$RESUME_TAG" ]; then
+              echo "::error::Tag $RESUME_TAG holds version $CURRENT"; exit 1
+            fi
+            RELEASE="$CURRENT"
+          else
+            RELEASE="$RELEASE_INPUT"
+            if [ -z "$RELEASE" ]; then
+              RELEASE="${CURRENT%-SNAPSHOT}"
+            fi
+          fi
+
+          NEXT="$NEXT_INPUT"
+          if [ -z "$NEXT" ]; then
+            MAJOR="${RELEASE%%.*}"
+            REST="${RELEASE#*.}"
+            MINOR="${REST%%.*}"
+            PATCH="${REST#*.}"
+            PATCH="${PATCH%%[-+]*}"
+            if [ "$BRANCH" = "main" ]; then
+              # main develops the next minor; patches of a release come from an N.M.x branch.
+              NEXT="${MAJOR}.$((MINOR + 1)).0-SNAPSHOT"
+            else
+              NEXT="${MAJOR}.${MINOR}.$((PATCH + 1))-SNAPSHOT"
+            fi
+          fi
+
+          # Strict validation: release must be a plain semver, next must be a -SNAPSHOT semver.
+          if ! printf '%s' "$RELEASE" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Invalid release version: '$RELEASE' (expected e.g. 1.0.0)"; exit 1
+          fi
+          if ! printf '%s' "$NEXT" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT$'; then
+            echo "::error::Invalid next version: '$NEXT' (expected e.g. 1.0.1-SNAPSHOT)"; exit 1
+          fi
+          # A release cannot go below the version the branch is developing: from main, 1.0.2 would
+          # publish main's code under a version of the 1.0 line.
+          if [ -z "$RESUME_TAG" ]; then
+            BASE="${CURRENT%-SNAPSHOT}"
+            if [ "$(printf '%s\n%s\n' "$BASE" "$RELEASE" | sort -V | head -n1)" != "$BASE" ]; then
+              echo "::error::Release $RELEASE is below $BASE, the version $BRANCH develops"; exit 1
+            fi
+          fi
+          # The next version has to come after the release, or the branch would go backwards.
+          LOWEST="$(printf '%s\n%s\n' "$RELEASE" "${NEXT%-SNAPSHOT}" | sort -V | head -n1)"
+          if [ "$LOWEST" != "$RELEASE" ] || [ "$RELEASE" = "${NEXT%-SNAPSHOT}" ]; then
+            echo "::error::Next version $NEXT does not come after $RELEASE"; exit 1
+          fi
+
+          # A maintenance branch such as 1.0.x only releases, and develops, its own line.
+          if [[ "$BRANCH" =~ ^([0-9]+)\.([0-9]+)\.x$ ]]; then
+            LINE="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}."
+            for version in "$RELEASE" "$NEXT"; do
+              if [[ "$version" != "$LINE"* ]]; then
+                echo "::error::Branch $BRANCH cannot move to $version"; exit 1
+              fi
+            done
+          elif [ "$BRANCH" != "main" ]; then
+            echo "::error::Releases are cut from main or from an N.M.x branch, not from $BRANCH"; exit 1
+          fi
+
+          echo "Releasing $RELEASE, next development version $NEXT"
+          echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
+          echo "next=$NEXT" >> "$GITHUB_OUTPUT"
+
+      - name: Check the release can be cut
+        env:
+          RELEASE: ${{ steps.versions.outputs.release }}
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          # A tag that already exists means this version was released, or half released, before;
+          # such a release is finished with resumeTag instead.
+          if [ -z "$RESUME_TAG" ] && { git rev-parse -q --verify "refs/tags/v${RELEASE}" >/dev/null \
+             || git ls-remote --exit-code --tags origin "refs/tags/v${RELEASE}" >/dev/null; }; then
+            echo "::error::Tag v${RELEASE} already exists; to finish that release, run again with resumeTag=v${RELEASE}"
+            exit 1
+          fi
+          for secret in NEXUS_USERNAME NEXUS_PASSWORD GPG_PASSPHRASE GPG_PRIVATE_KEY; do
+            if [ -z "${!secret}" ]; then
+              echo "::error::Secret $secret is not available to this run"; exit 1
+            fi
+          done
+
+      # A resumed release deploys only if Maven Central does not hold the version yet: the run
+      # that stopped may have published it, and Central never accepts a version twice. Central
+      # serves a version on repo1 some time after it is published: wait for that before resuming
+      # a run whose deploy step succeeded or timed out, or the deploy is tried again and rejected.
+      - name: Check whether Maven Central already holds the release
+        id: central
+        env:
+          RELEASE: ${{ steps.versions.outputs.release }}
+        run: |
+          set -euo pipefail
+          PUBLISHED=false
+          POM="https://repo1.maven.org/maven2/org/testng/testng-ant/${RELEASE}/testng-ant-${RELEASE}.pom"
+          if [ -n "$RESUME_TAG" ] && curl -fsI -o /dev/null "$POM"; then
+            PUBLISHED=true
+          fi
+          echo "Maven Central holds ${RELEASE}: $PUBLISHED"
+          echo "published=$PUBLISHED" >> "$GITHUB_OUTPUT"
+
+      - name: Set release version
+        if: env.RESUME_TAG == ''
+        env:
+          RELEASE: ${{ steps.versions.outputs.release }}
+        run: ./mvnw -q versions:set -DnewVersion="$RELEASE" -DgenerateBackupPoms=false
+
+      # With the deploy profile, so that what only the deploy builds (javadoc, sources, the
+      # signatures) fails here, before the push, and not after it on a tag that cannot be deployed.
+      - name: Build, sign and verify
+        if: steps.central.outputs.published != 'true'
+        run: ./mvnw --no-transfer-progress clean verify -Pdeploy
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+      # The release commit and its tag are pushed together, and before anything is published:
+      # Maven Central never holds a version that has no tag, and a run that stops later leaves a
+      # tag to resume from (resumeTag).
+      - name: Commit, tag and push the release
+        if: env.RESUME_TAG == ''
+        env:
+          RELEASE: ${{ steps.versions.outputs.release }}
+        run: |
+          set -euo pipefail
+          git commit -am "release: v${RELEASE}"
+          git tag -a "v${RELEASE}" -m "Release v${RELEASE}"
+          git push --atomic origin "HEAD:${GITHUB_REF_NAME}" "v${RELEASE}"
+
+      - name: Deploy release to Maven Central
+        if: steps.central.outputs.published != 'true'
+        run: ./mvnw --no-transfer-progress deploy -Pdeploy
+        env:
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+      # Before the next development version, so that a failure there does not leave the release
+      # without its GitHub release.
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ steps.versions.outputs.release }}
+        run: |
+          set -euo pipefail
+          TAG="v${RELEASE}"
+          # Latest only for the highest version: a patch of an older line, or a resumed old tag,
+          # must not take the badge. The notes start at the version before this one.
+          TAGS="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sort -V)"
+          LATEST=false
+          if [ "$(printf '%s\n' "$TAGS" | tail -n1)" = "$TAG" ]; then
+            LATEST=true
+          fi
+          PREVIOUS="$(printf '%s\n' "$TAGS" | grep -B1 -x "$TAG" | grep -vx "$TAG" || true)"
+          # A resumed release may follow a run that already got this far. Only a published release
+          # counts: a draft for the tag, saved ahead with notes, is published instead.
+          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" >/dev/null 2>&1; then
+            echo "GitHub release ${TAG} is already published"
+            exit 0
+          fi
+          DRAFT="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq "[.[] | select(.draft and .tag_name == \"${TAG}\")][0].id // empty")"
+          if [ -n "$DRAFT" ]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${DRAFT}" \
+              -F draft=false -f make_latest="$LATEST" >/dev/null
+            echo "Published the draft release for ${TAG}"
+            exit 0
+          fi
+          NOTES=()
+          if [ -n "$PREVIOUS" ]; then
+            NOTES=(--notes-start-tag "$PREVIOUS")
+          fi
+          gh release create "$TAG" --title "$TAG" --generate-notes "${NOTES[@]}" \
+            --latest="$LATEST" --verify-tag
+
+      # From the branch as it is on the remote, so that a resumed release, checked out from its
+      # tag, moves the branch on only if the run that stopped did not.
+      - name: Prepare and push the next development iteration
+        env:
+          RELEASE: ${{ steps.versions.outputs.release }}
+          NEXT: ${{ steps.versions.outputs.next }}
+        run: |
+          set -euo pipefail
+          git fetch origin "refs/heads/${GITHUB_REF_NAME}"
+          git checkout -B "${GITHUB_REF_NAME}" FETCH_HEAD
+          if ! git merge-base --is-ancestor "v${RELEASE}" HEAD; then
+            echo "::error::Branch ${GITHUB_REF_NAME} does not contain v${RELEASE}"; exit 1
+          fi
+          ON_BRANCH="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
+          if [ "$ON_BRANCH" != "$RELEASE" ]; then
+            echo "Branch ${GITHUB_REF_NAME} has already moved on to ${ON_BRANCH}"
+            exit 0
+          fi
+          ./mvnw -q versions:set -DnewVersion="$NEXT" -DgenerateBackupPoms=false
+          git commit -am "chore: prepare next development iteration ${NEXT}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
