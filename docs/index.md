@@ -6,7 +6,7 @@ You define the TestNG ant task as follows:
 <taskdef resource="testngtasks" classpath="lib/testng-ant.jar"/>
 ```
 
-The class path of the task needs only `testng-ant.jar`. Put `testng.jar` and its dependencies on the class path of the tests, with the attribute `classpathref` or the nested element `<classpath>`. TestNG 6.0 or higher works.
+The class path of the task needs only `testng-ant.jar`. Put `testng.jar` and its dependencies on the class path of the tests, with the attribute `classpathref` or the nested element `<classpath>`. TestNG 4.4.7 or higher works.
 
 If you keep `testng.jar` on the class path of the task, put `testng-ant.jar` before it: up to 7.9.0, `testng.jar` has its own older version of the task.
 

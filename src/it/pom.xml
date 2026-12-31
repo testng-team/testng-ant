@@ -11,6 +11,13 @@
             <groupId>${it.groupId}</groupId>
             <artifactId>${it.artifactId}</artifactId>
             <version>${it.version}</version>
+            <classifier>${it.classifier}</classifier>
+            <exclusions>
+                <exclusion>
+                    <groupId>${it.excluded}</groupId>
+                    <artifactId>${it.excluded}</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
     </dependencies>
 </project>

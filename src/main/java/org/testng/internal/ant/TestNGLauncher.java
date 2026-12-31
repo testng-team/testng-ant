@@ -28,7 +28,13 @@ public final class TestNGLauncher {
    */
   public static final int ABORTED = 255;
 
+  private static volatile boolean completed;
+
   private TestNGLauncher() {}
+
+  static void completed() {
+    completed = true;
+  }
 
   /**
    * Runs TestNG, and exits with its status, or with {@link #ABORTED}.
@@ -37,6 +43,10 @@ public final class TestNGLauncher {
    *     each line.
    */
   public static void main(String[] args) {
+    if (!hasSuiteName()) {
+      // TestNG 5.1 and older exit with the status 0 when they do not know an option.
+      Runtime.getRuntime().addShutdownHook(new Thread(TestNGLauncher::haltIfNotCompleted));
+    }
     int status;
     try {
       status = run(readArgumentFiles(args));
@@ -54,13 +64,52 @@ public final class TestNGLauncher {
    * @return the status of the run, or {@link #ABORTED}.
    */
   public static int run(List<String> args) {
-    CompletionReporter.reset();
+    completed = false;
     Method privateMain = findPrivateMain();
-    List<String> arguments = withListener(args, CompletionReporter.class.getName());
+    List<String> arguments = withListener(args, completionListener());
+    if (!hasSuiteName()) {
+      // The task always gives these options.
+      removeOption(arguments, "-suitename");
+      removeOption(arguments, "-testname");
+    }
     TestNG testng =
         privateMain != null ? runCommandLine(privateMain, arguments) : runWithPublicApi(arguments);
     // The status does not tell: before 7.13, it is the one of a run without tests.
-    return CompletionReporter.isCompleted() ? testng.getStatus() : ABORTED;
+    return completed ? testng.getStatus() : ABORTED;
+  }
+
+  private static void haltIfNotCompleted() {
+    if (!completed) {
+      Runtime.getRuntime().halt(ABORTED);
+    }
+  }
+
+  // TestNG 5.5 added the options for the name of the suite and of the test.
+  private static boolean hasSuiteName() {
+    try {
+      TestNG.class.getMethod("setDefaultSuiteName", String.class);
+      return true;
+    } catch (NoSuchMethodException e) {
+      return false;
+    }
+  }
+
+  private static void removeOption(List<String> arguments, String name) {
+    int option = arguments.indexOf(name);
+    if (option >= 0) {
+      arguments.subList(option, option + 2).clear();
+    }
+  }
+
+  // Only the name: the class of the reporter cannot be loaded before TestNG 4.6.
+  private static String completionListener() {
+    try {
+      Class.forName("org.testng.IReporter", false, TestNG.class.getClassLoader())
+          .getMethod("generateReport", List.class, List.class, String.class);
+      return "org.testng.internal.ant.CompletionReporter";
+    } catch (ClassNotFoundException | NoSuchMethodException e) {
+      return "org.testng.internal.ant.CompletionSuiteListener";
+    }
   }
 
   // The option can be there only once.

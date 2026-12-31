@@ -6,9 +6,10 @@ cd "$(dirname "$0")"
 root=$(cd ../.. && pwd)
 mvn=${MVN:-$root/mvnw}
 
-copy() { # groupId artifactId version directory
+copy() { # groupId artifactId version directory [classifier] [excluded dependencies]
   "$mvn" -B -q -f "$root/src/it/pom.xml" org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies \
-    "-Dit.groupId=$1" "-Dit.artifactId=$2" "-Dit.version=$3" "-DoutputDirectory=$4"
+    "-Dit.groupId=$1" "-Dit.artifactId=$2" "-Dit.version=$3" "-DoutputDirectory=$4" \
+    "-Dit.classifier=${5:-}" "-Dit.excluded=${6:-none}"
 }
 
 java=$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.specification.version = //p')
@@ -28,12 +29,23 @@ rm -rf "$target"
 mkdir -p "$target"
 copy org.apache.ant ant 1.10.15 "$target/ant" || exit 1
 
+copy_all() { # directory groupId:artifactId:version...
+  local directory=$1 dependency
+  shift
+  for dependency in "$@"; do
+    # shellcheck disable=SC2086
+    copy ${dependency//:/ } "$directory" || return
+  done
+}
+
 check() { # version
-  local work=$target/$1
+  local work=$target/$1 classifier dependencies
+  read -r _ _ classifier dependencies < <(awk -v version="$1" '$1 == version' versions.txt)
   mkdir -p "$work"
-  if { copy org.testng testng "$1" "$work/lib" &&
+  if { copy org.testng testng "$1" "$work/lib" "${classifier#-}" ${dependencies:+'*'} &&
+    copy_all "$work/lib" $dependencies &&
     java -cp "$target/ant/*" org.apache.tools.ant.Main -f build.xml \
-      "-Dtestng-ant.jar=$jar" "-Dwork=$work"; } > "$work/log.txt" 2>&1; then
+      "-Dtestng-ant.jar=$jar" "-Dtestng.version=$1" "-Dwork=$work"; } > "$work/log.txt" 2>&1; then
     echo "OK     TestNG $1, Java $java"
   else
     echo "FAILED TestNG $1, Java $java"

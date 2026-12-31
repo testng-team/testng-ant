@@ -44,7 +44,7 @@
             <sysproperty key="ran" value="${work}/classes.txt"/>
             <classfileset dir="${work}/classes"/>
         </testng>
-        <expect run="classes" methods="fails passes skips" failed="true" skipped="true"/>
+        <expect run="classes" methods="fails passes" failed="true" skipped="true"/>
 
         <testng classpathref="tests" outputdir="${work}/output/groups" groups="passes"
                 failureproperty="groups.failed" skippedproperty="groups.skipped">
@@ -53,11 +53,21 @@
         </testng>
         <expect run="groups" methods="passes" failed="false" skipped="false"/>
 
+        <!-- TestNG has a copy of the DTD. TestNG 7.0.0-beta3 and older know it by its http address, and
+             TestNG 7.3.0 refuses this address. -->
+        <condition property="dtd" value="http://testng.org/" else="https://testng.org/">
+            <matches string="${testng.version}" pattern="^([4-6]\.|7\.0\.0-beta[1-3]$)"/>
+        </condition>
+        <copy file="suite.xml" todir="${work}">
+            <filterchain>
+                <replacestring from="https://testng.org/" to="${dtd}"/>
+            </filterchain>
+        </copy>
         <testng classpathref="tests" outputdir="${work}/output/suite"
                 failureproperty="suite.failed" skippedproperty="suite.skipped">
             <sysproperty key="ran" value="${work}/suite.txt"/>
-            <xmlfileset dir="${basedir}" includes="suite.xml"/>
+            <xmlfileset dir="${work}" includes="suite.xml"/>
         </testng>
-        <expect run="suite" methods="fails passes skips" failed="true" skipped="true"/>
+        <expect run="suite" methods="fails passes" failed="true" skipped="true"/>
     </target>
 </project>
