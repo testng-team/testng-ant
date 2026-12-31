@@ -239,6 +239,12 @@ public class OnlyHere {
         </run>
     </target>
 
+    <target name="reporter-property-with-blank-name">
+        <run classfilesetref="outcomes">
+            <reporter classname="org.testng.ant.samples.effects.LabelReporter"><property name=" " value="x"/></reporter>
+        </run>
+    </target>
+
     <target name="reporter-property-without-value">
         <run classfilesetref="outcomes">
             <reporter classname="org.testng.ant.samples.effects.LabelReporter"><property name="label"/></reporter>

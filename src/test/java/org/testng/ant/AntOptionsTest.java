@@ -91,6 +91,7 @@ public class AntOptionsTest extends AntBuildTest {
       {"reporter-without-class", "The element <reporter> needs the attribute classname"},
       {"reporter-with-blank-class", "The element <reporter> needs the attribute classname"},
       {"reporter-property-without-name", "A <property> of <reporter> needs the attribute name"},
+      {"reporter-property-with-blank-name", "A <property> of <reporter> needs the attribute name"},
       {
         "reporter-property-without-value",
         "The property label of <reporter> needs the attribute value"
