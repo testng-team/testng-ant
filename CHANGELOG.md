@@ -9,7 +9,7 @@ Before 1.0.0, the task was in TestNG. The sections `TestNG x.y` have the version
 
 ## [Unreleased]
 
-Next release: 2.0.0. One jar now works with TestNG 4.4.7 to 7.13, on Ant 1.10.0 or higher and Java 8 or higher. The support of TestNG 8, which needs Java 21, is experimental: its last version is 8.0.0-beta2, and the tests run with it. The [README](README.md#supported-versions) says what is tested for each version.
+Next release: 2.0.0. One jar now works with TestNG 4.4.7 to 7.13, on Ant 1.10.0 or higher and Java 8 or higher. The support of TestNG 8, which needs Java 21, is experimental: its last version is 8.0.0-beta2, and the tests run with it. The [README](README.md#tested-versions) says what is tested for each version.
 
 ### Added
 
@@ -39,7 +39,7 @@ Next release: 2.0.0. One jar now works with TestNG 4.4.7 to 7.13, on Ant 1.10.0 
 - `forkJvm="false"` without `verbose` no longer fails with a `NullPointerException` on a line of the `VerboseReporter` ([#26](https://github.com/testng-team/testng-ant/issues/26)).
 - A `<reporter>` without `classname`, or with a property that has no name or no value, fails with a clear message ([#34](https://github.com/testng-team/testng-ant/pull/34)). Before, TestNG got the text `null`. An empty value stays accepted: TestNG does not set the property.
 - `enableAssert`, which is `true` by default, also works with `forkJvm="false"`. Before, a test with a false Java `assert` could pass there ([#43](https://github.com/testng-team/testng-ant/issues/43)).
-- The documentation has all the attributes, and the right default values.
+- The documentation has all the attributes, and the right default values. It also lists the settings that `forkJvm="false"` ignores, and says that the maintenance is on a best-effort basis ([#46](https://github.com/testng-team/testng-ant/issues/46)).
 
 ## [1.0.0] - 2024-06-19
 

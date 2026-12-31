@@ -1,6 +1,8 @@
 # TestNG Ant Task
 
-This task runs TestNG tests from an Ant build. It needs Ant 1.10.0, Java 8 and TestNG 4.4.7, or higher versions. The [README](https://github.com/testng-team/testng-ant#supported-versions) has the limits of the older versions of TestNG, and the [changelog](https://github.com/testng-team/testng-ant/blob/main/CHANGELOG.md) has the changes of each release.
+This task runs TestNG tests from an Ant build. It needs Ant 1.10.0, Java 8 and TestNG 4.4.7, or higher versions. The [README](https://github.com/testng-team/testng-ant#tested-versions) has the limits of the older versions of TestNG, and the [changelog](https://github.com/testng-team/testng-ant/blob/main/CHANGELOG.md) has the changes of each release.
+
+The task is maintained on a [best-effort basis](https://github.com/testng-team/testng-ant#maintenance): there is no guarantee of a fix, of a release, or of support for a future version of TestNG. The versions that the README gives as tested work today.
 
 **This page is for `testng-ant` 2.0.0, which is not released yet.** The last release is 1.0.0: see [Use 1.0.0](#use-100). To try 2.0.0, use its [snapshot](#try-200-before-its-release).
 
@@ -51,7 +53,7 @@ Some attributes and rules of this page are only in 2.0.0: see [Move from 1.0.0](
 * The build fails if TestNG stops before the end of the tests: see [When the build fails](#when-the-build-fails).
 * The build also fails if a file of `<classfileset>` can be the one of several classes. This happens only for a file that is not in a directory of the class path, nor at its place under the `dir` of the `<fileset>`. The message names the classes. Set `dir` to the root of the packages.
 * The task needs Ant 1.10.0 or higher.
-* `forkJvm="false"` needs TestNG 7.13 or higher.
+* `forkJvm="false"` needs TestNG 7.13 or higher, on the class path of the tests with its dependencies: see [In the JVM of Ant](#in-the-jvm-of-ant).
 * A subclass of the task that uses `org.testng.internal.ant.AntReporterConfig`, for example to override `addConfiguredReporter`, must import `org.testng.ant.internal.AntReporterConfig` and be compiled again. A class compiled with 1.0.0 does not override this method any more.
 * `skipFailedInvocationCounts="false"` replaces the value of the suite files with TestNG 7.13 or higher.
 * The default names are `Ant-suite` and `Ant-test`, without a space. The paths of some reports have these names.
@@ -126,7 +128,7 @@ See also [When the build fails](#when-the-build-fails).
 
 | Attribute | Description | Default |
 | --- | --- | --- |
-| `forkJvm` | If `false`, run the tests in the JVM of Ant, which must have the Java version that TestNG needs. Needs TestNG 7.13 or higher. The task then ignores the options of the forked JVM, such as `jvm`, `jvmarg`, `timeOut` and `suiteRunnerClass`. | `true` |
+| `forkJvm` | If `false`, run the tests in the JVM of Ant, which must have the Java version that TestNG needs. Needs TestNG 7.13 or higher. The task then [ignores the options of the forked JVM](#in-the-jvm-of-ant), such as `sysproperty`, `jvmarg` and `timeOut`. | `true` |
 | `jvm` | The command that starts the JVM. | `java` |
 | `workingDir` | The directory where the JVM starts. | |
 | `timeOut` | The maximum duration of the run, in milliseconds. | None |
@@ -136,12 +138,24 @@ See also [When the build fails](#when-the-build-fails).
 
 #### In the JVM of Ant
 
-With `forkJvm="false"`, the tests have their own class loader, but not their own process:
+Keep the default, `forkJvm="true"`, unless you have a reason to change it. With `forkJvm="false"`, the task ignores these settings without a message:
+
+| Setting | Ignored attributes | Ignored nested elements |
+| --- | --- | --- |
+| The JVM | `jvm`, `suiteRunnerClass` | `<jvmarg>`, `<bootclasspath>` |
+| The system properties | `delegateCommandSystemProperties` | `<sysproperty>`, `<propertyset>` |
+| The environment and the directory | `workingDir` | `<env>` |
+| The duration of the run | `timeOut` | |
+| The diagnostics | `dumpCommand`, `dumpEnv`, `dumpSys` | |
+
+If your tests need one of them, use the forked JVM. If not, a test can read a missing system property, or run in another directory than you expect.
+
+The tests then have their own class loader, but not their own process:
 
 * TestNG, the tests and their dependencies come only from the class path of the tests. The task does not take a missing class from its own class path, or from the libraries of Ant. If TestNG is missing, it stops before the end of the tests.
 * The tests still see the classes of the JDK, and those of Ant itself (`org.apache.tools`).
 * `enableAssert` applies to all the classes that this class loader loads: TestNG, the tests and their dependencies. The classes of the JDK and of Ant keep the settings of the JVM of Ant.
-* The tests share the rest with Ant and with the other tasks: for example the system properties, the default locale, the threads and the static fields of the JDK.
+* The tests share the rest with Ant and with the other tasks: for example the system properties, the environment, the default locale, the threads and the static fields of the JDK. A test that calls `System.exit` stops Ant.
 
 ## When the build fails
 
