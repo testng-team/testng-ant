@@ -46,6 +46,8 @@ public class PackagedTaskIT {
         Stream.of(System.getProperty("java.class.path").split(File.pathSeparator))
             .filter(entry -> entry.endsWith(".jar"))
             .map(Paths::get)
+            // "mvn verify" also gives the packaged task to the tests.
+            .filter(jar -> !jar.getFileName().equals(Paths.get(taskJar).getFileName()))
             .filter(jar -> !jar.getFileName().toString().matches(TEST_ARTIFACTS))
             .collect(Collectors.toList());
   }
