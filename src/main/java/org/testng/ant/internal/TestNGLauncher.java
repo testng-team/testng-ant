@@ -100,21 +100,42 @@ public final class TestNGLauncher {
   }
 
   private static int runConfiguration(RunConfiguration configuration) {
-    if (!hasAllSetters()) {
-      return runArguments(CommandLine.write(configuration));
+    if (hasAllSetters()) {
+      return runWithSetters(configuration);
     }
-    RunProgress progress = new RunProgress();
-    TestNG testng = TestNGConfigurer.run(configuration, progress);
-    return progress.isCompleted() ? testng.getStatus() : ABORTED;
+    Method privateMain = findPrivateMain();
+    if (privateMain == null) {
+      throw unknownTestNG();
+    }
+    return runWithCommandLine(privateMain, CommandLine.write(configuration));
   }
 
   /** TestNG 7 reads the arguments, so a subclass of the task can use all its options. */
   private static int runArguments(List<String> args) {
     Method privateMain = findPrivateMain();
-    if (privateMain == null) {
-      return runConfiguration(
-          CommandLine.read(args, Thread.currentThread().getContextClassLoader()));
+    if (privateMain != null) {
+      return runWithCommandLine(privateMain, args);
     }
+    if (!hasAllSetters()) {
+      throw unknownTestNG();
+    }
+    return runWithSetters(CommandLine.read(args, Thread.currentThread().getContextClassLoader()));
+  }
+
+  private static TestNGException unknownTestNG() {
+    return new TestNGException(
+        "This TestNG has neither the method setCommandLineMethods(List) of TestNG 7.13 and higher,"
+            + " nor the command line of the older versions. Check that the class path of the tests"
+            + " has one complete TestNG, of a version that testng-ant knows.");
+  }
+
+  private static int runWithSetters(RunConfiguration configuration) {
+    RunProgress progress = new RunProgress();
+    TestNG testng = TestNGConfigurer.run(configuration, progress);
+    return progress.isCompleted() ? testng.getStatus() : ABORTED;
+  }
+
+  private static int runWithCommandLine(Method privateMain, List<String> args) {
     boolean reporter = hasReporter();
     // Only the name: the class of the reporter cannot be loaded before TestNG 4.6.
     List<String> arguments =
@@ -137,7 +158,7 @@ public final class TestNGLauncher {
 
   // Before 7.13, a wrong option can make the command line of TestNG call System.exit.
   private static void checkThatAntIsSafe() {
-    if (!hasAllSetters()) {
+    if (!hasAllSetters() && findPrivateMain() != null) {
       throw new TestNGException(
           "TestNG 7.12 and older can stop the JVM of Ant. Use forkJvm=\"true\", or TestNG 7.13 or higher.");
     }

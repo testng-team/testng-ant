@@ -159,6 +159,17 @@ public class AntOptionsTest extends AntBuildTest {
     assertThat(build.log()).contains("TestNG stopped before the end of the tests");
   }
 
+  @Test(dataProvider = "forks", description = "testng-ant#42")
+  public void explainsThatItDoesNotKnowThisTestNG(String fork) {
+    build.setProperty("fork", fork);
+    build.run("stopped-unknown-testng");
+    assertThat(build.getProperty("failed")).isEqualTo("true");
+    assertThat(build.log())
+        .contains("This TestNG has neither the method setCommandLineMethods(List)")
+        .contains("TestNG stopped before the end of the tests")
+        .doesNotContain("StackOverflowError", "TestNG 7.12 and older");
+  }
+
   @Test
   public void keepsTheRunsOfTheSameJvmApart() {
     // The first run waits for the end of the second one, and stops. The second one must not hide
