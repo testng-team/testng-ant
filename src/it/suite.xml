@@ -1,0 +1,5 @@
+<suite name="it">
+    <test name="outcomes">
+        <classes><class name="it.Outcomes"/></classes>
+    </test>
+</suite>

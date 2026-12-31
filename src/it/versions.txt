@@ -1,0 +1,64 @@
+# The TestNG versions that run.sh tests, each with the Java version to use: the last LTS at the date
+# of the release of TestNG, and Java 8 at least, because testng-ant needs it.
+# LTS releases: 11 in September 2018, 17 in September 2021, 21 in September 2023, 25 in September 2025.
+# Add each new release of TestNG. Not here, because their dependencies on Maven Central are broken:
+# 6.8.15 needs Guice 2.0 but does not declare it, and 6.13 depends on JCommander 1.66, which is missing.
+6.0 8
+6.0.1 8
+6.1 8
+6.1.1 8
+6.2 8
+6.2.1 8
+6.3 8
+6.3.1 8
+6.4 8
+6.5.1 8
+6.5.2 8
+6.6 8
+6.7 8
+6.8 8
+6.8.1 8
+6.8.3 8
+6.8.5 8
+6.8.7 8
+6.8.8 8
+6.8.13 8
+6.8.14 8
+6.8.17 8
+6.8.21 8
+6.9.4 8
+6.9.5 8
+6.9.6 8
+6.9.7 8
+6.9.8 8
+6.9.9 8
+6.9.10 8
+6.9.13.3 8
+6.9.13.4 8
+6.9.13.5 8
+6.9.13.6 8
+6.10 8
+6.11 8
+6.13.1 8
+6.14.2 8
+6.14.3 8
+7.0.0 11
+7.1.0 11
+7.3.0 11
+7.4.0 11
+7.5 17
+7.5.1 17
+7.6.0 17
+7.6.1 17
+7.7.0 17
+7.7.1 17
+7.8.0 17
+7.9.0 21
+7.10.0 21
+7.10.1 21
+7.10.2 21
+7.11.0 21
+7.12.0 25
+7.13.0 25
+8.0.0-beta1 25
+8.0.0-beta2 25

@@ -1,0 +1,63 @@
+<!-- Runs the tests of tests/ with one version of TestNG. See run.sh. -->
+<project default="check" basedir=".">
+
+    <!-- The class path of the task has no TestNG. -->
+    <taskdef resource="testngtasks" classpath="${testng-ant.jar}"/>
+
+    <path id="tests">
+        <pathelement location="${work}/classes"/>
+        <fileset dir="${work}/lib" includes="*.jar"/>
+    </path>
+
+    <!-- Fails unless the run called these methods, and set these properties. -->
+    <macrodef name="expect">
+        <attribute name="run"/>
+        <attribute name="methods"/>
+        <attribute name="failed"/>
+        <attribute name="skipped"/>
+        <sequential>
+            <loadfile property="@{run}.methods" srcfile="${work}/@{run}.txt" failonerror="false">
+                <filterchain>
+                    <sortfilter/>
+                    <replaceregex pattern="$" replace=" "/>
+                    <striplinebreaks/>
+                </filterchain>
+            </loadfile>
+            <property name="@{run}.failed" value="false"/>
+            <property name="@{run}.skipped" value="false"/>
+            <property name="@{run}.actual" value="${@{run}.methods}failed=${@{run}.failed} skipped=${@{run}.skipped}"/>
+            <property name="@{run}.expected" value="@{methods} failed=@{failed} skipped=@{skipped}"/>
+            <fail message="@{run}: expected [${@{run}.expected}] but was [${@{run}.actual}]">
+                <condition>
+                    <not><equals arg1="${@{run}.expected}" arg2="${@{run}.actual}"/></not>
+                </condition>
+            </fail>
+        </sequential>
+    </macrodef>
+
+    <target name="check">
+        <mkdir dir="${work}/classes"/>
+        <javac srcdir="tests" destdir="${work}/classes" classpathref="tests" includeantruntime="false"/>
+
+        <testng classpathref="tests" outputdir="${work}/output/classes"
+                failureproperty="classes.failed" skippedproperty="classes.skipped">
+            <sysproperty key="ran" value="${work}/classes.txt"/>
+            <classfileset dir="${work}/classes"/>
+        </testng>
+        <expect run="classes" methods="fails passes skips" failed="true" skipped="true"/>
+
+        <testng classpathref="tests" outputdir="${work}/output/groups" groups="passes"
+                failureproperty="groups.failed" skippedproperty="groups.skipped">
+            <sysproperty key="ran" value="${work}/groups.txt"/>
+            <classfileset dir="${work}/classes"/>
+        </testng>
+        <expect run="groups" methods="passes" failed="false" skipped="false"/>
+
+        <testng classpathref="tests" outputdir="${work}/output/suite"
+                failureproperty="suite.failed" skippedproperty="suite.skipped">
+            <sysproperty key="ran" value="${work}/suite.txt"/>
+            <xmlfileset dir="${basedir}" includes="suite.xml"/>
+        </testng>
+        <expect run="suite" methods="fails passes skips" failed="true" skipped="true"/>
+    </target>
+</project>

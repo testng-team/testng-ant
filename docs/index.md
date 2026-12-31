@@ -3,17 +3,19 @@
 You define the TestNG ant task as follows:
 
 ``` xml
+<taskdef resource="testngtasks" classpath="lib/testng-ant.jar"/>
+```
+
+The class path of the task needs only `testng-ant.jar`. Put `testng.jar` and its dependencies on the class path of the tests, with the attribute `classpathref` or the nested element `<classpath>`. TestNG 6.0 or higher works.
+
+If you keep `testng.jar` on the class path of the task, put `testng-ant.jar` before it: up to 7.9.0, `testng.jar` has its own older version of the task.
+
+`testng-ant` 1.0.0 does not have the `testngtasks` resource, and its class path needs TestNG 7.10.2 or higher. With that version, name the class:
+
+``` xml
 <path id="testng.classpath">
     <fileset dir="lib" includes="*.jar"/>
 </path>
-<taskdef resource="testngtasks" classpathref="testng.classpath"/>
-```
-
-Here, `lib` holds `testng-ant.jar`, `testng.jar` and the dependencies of TestNG.
-
-`testng-ant` 1.0.0 does not have the `testngtasks` resource. With that version, name the class:
-
-``` xml
 <taskdef name="testng" classname="org.testng.TestNGAntTask" classpathref="testng.classpath"/>
 ```
 

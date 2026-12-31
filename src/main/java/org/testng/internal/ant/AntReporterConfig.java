@@ -25,14 +25,14 @@ public class AntReporterConfig {
     this.className = className;
   }
 
+  /** Returns the value of the {@code -reporter} option of TestNG. */
   public String serialize() {
-    List<org.testng.internal.ReporterConfig.Property> properties =
-        this.properties.stream()
-            .map(
-                property ->
-                    new org.testng.internal.ReporterConfig.Property(property.name, property.value))
-            .collect(Collectors.toList());
-    return (new org.testng.internal.ReporterConfig(className, properties)).serialize();
+    if (properties.isEmpty()) {
+      return className;
+    }
+    return properties.stream()
+        .map(property -> property.name + "=" + property.value)
+        .collect(Collectors.joining(",", className + ":", ""));
   }
 
   public static class Property {

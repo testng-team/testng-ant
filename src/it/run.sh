@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Runs the tests of this directory with the TestNG versions that versions.txt gives for the current
+# Java, or with the versions of the command line. Build the jar first: ./mvnw package
+set -u
+cd "$(dirname "$0")"
+root=$(cd ../.. && pwd)
+mvn=${MVN:-$root/mvnw}
+
+copy() { # groupId artifactId version directory
+  "$mvn" -B -q -f "$root/src/it/pom.xml" org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies \
+    "-Dit.groupId=$1" "-Dit.artifactId=$2" "-Dit.version=$3" "-DoutputDirectory=$4"
+}
+
+java=$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.specification.version = //p')
+java=${java#1.}
+versions=("$@")
+if [ ${#versions[@]} -eq 0 ]; then
+  mapfile -t versions < <(awk -v java="$java" '!/^#/ && $2 == java { print $1 }' versions.txt)
+fi
+jar=$(ls "$root"/target/testng-ant-*.jar | grep -vE 'sources|javadoc')
+if [ ${#versions[@]} -eq 0 ] || [ ! -f "$jar" ]; then
+  echo "No TestNG version for Java $java, or no jar of testng-ant in target/." >&2
+  exit 1
+fi
+
+target=$root/target/it/java-$java
+rm -rf "$target"
+mkdir -p "$target"
+copy org.apache.ant ant 1.10.15 "$target/ant" || exit 1
+
+check() { # version
+  local work=$target/$1
+  mkdir -p "$work"
+  if { copy org.testng testng "$1" "$work/lib" &&
+    java -cp "$target/ant/*" org.apache.tools.ant.Main -f build.xml \
+      "-Dtestng-ant.jar=$jar" "-Dwork=$work"; } > "$work/log.txt" 2>&1; then
+    echo "OK     TestNG $1, Java $java"
+  else
+    echo "FAILED TestNG $1, Java $java"
+    touch "$work/failed"
+  fi
+}
+
+for version in "${versions[@]}"; do
+  while [ "$(jobs -rp | wc -l)" -ge "$(nproc)" ]; do wait -n; done
+  check "$version" &
+done
+wait
+
+failed=0
+for version in "${versions[@]}"; do
+  if [ -e "$target/$version/failed" ]; then
+    failed=$((failed + 1))
+    echo "== TestNG $version"
+    tail -60 "$target/$version/log.txt"
+  fi
+done
+echo "${#versions[@]} versions, $failed failed."
+[ "$failed" -eq 0 ]
