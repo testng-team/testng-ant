@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
 import org.testng.ITestNGListener;
 import org.testng.ITestObjectFactory;
 import org.testng.ITestRunnerFactory;
@@ -11,7 +12,10 @@ import org.testng.TestNG;
 import org.testng.TestNGException;
 import org.testng.xml.XmlSuite;
 
-/** Gives a configuration to TestNG through its public setters. TestNG 7.13 is the first with all of them. */
+/**
+ * Gives a configuration to TestNG through its public setters. TestNG 7.13 is the first with all of
+ * them.
+ */
 final class TestNGConfigurer {
 
   private TestNGConfigurer() {}
@@ -72,7 +76,7 @@ final class TestNGConfigurer {
     testng.setTestSuites(configuration.suiteFiles);
   }
 
-  private static <T> void set(T value, Consumer<T> setter) {
+  private static <T> void set(@Nullable T value, Consumer<T> setter) {
     if (value != null) {
       setter.accept(value);
     }
@@ -119,8 +123,7 @@ final class TestNGConfigurer {
   private static <T> Class<? extends T> load(String name, Class<T> type) {
     Class<?> result = loadClass(name);
     if (!type.isAssignableFrom(result)) {
-      throw new TestNGException(
-          "This class is not a " + type.getName() + ": " + name);
+      throw new TestNGException("This class is not a " + type.getName() + ": " + name);
     }
     return result.asSubclass(type);
   }
@@ -140,7 +143,7 @@ final class TestNGConfigurer {
     }
     // The path does not say where the package starts, so try the shortest name first.
     String path = nameOrFile.substring(0, extension);
-    String[] segments = path.split("[/\\\\]");
+    String[] segments = path.split("[/\\\\]", -1);
     String name = "";
     for (int i = segments.length - 1; i >= 0; i--) {
       name = name.isEmpty() ? segments[i] : segments[i] + "." + name;
@@ -152,7 +155,7 @@ final class TestNGConfigurer {
     throw new TestNGException("Cannot load class from file: " + nameOrFile);
   }
 
-  private static Class<?> findClass(String name) {
+  private static @Nullable Class<?> findClass(String name) {
     ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
     if (contextClassLoader != null) {
       try {

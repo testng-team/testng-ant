@@ -10,9 +10,9 @@ import java.util.stream.Collectors;
 /**
  * Writes a configuration as arguments of the command line of TestNG, and reads these arguments.
  *
- * <p>Only three cases need this: TestNG 7.12 and older, which do not have all the setters, a subclass
- * of the task with its own {@code createArguments}, and another {@code suiteRunnerClass}. It has only
- * the options of the task, and is not the whole command line of TestNG.
+ * <p>Only three cases need this: TestNG 7.12 and older, which do not have all the setters, a
+ * subclass of the task with its own {@code createArguments}, and another {@code suiteRunnerClass}.
+ * It has only the options of the task, and is not the whole command line of TestNG.
  */
 public final class CommandLine {
 
@@ -84,7 +84,9 @@ public final class CommandLine {
     throw new IllegalArgumentException("The Ant task does not support the option " + name);
   }
 
-  /** Splits a value at a separator, and removes the spaces around the elements and the empty ones. */
+  /**
+   * Splits a value at a separator, and removes the spaces around the elements and the empty ones.
+   */
   public static List<String> split(String value, String separator) {
     return Arrays.stream(value.split(separator))
         .map(String::trim)
@@ -117,7 +119,7 @@ public final class CommandLine {
 
     void write(RunConfiguration configuration, List<String> args) {
       Object value = configuration.get(field);
-      if (value == null || value.equals(false) && kind == Kind.FLAG) {
+      if (value == null || (kind == Kind.FLAG && value.equals(false))) {
         return;
       }
       if (kind == Kind.FLAG) {

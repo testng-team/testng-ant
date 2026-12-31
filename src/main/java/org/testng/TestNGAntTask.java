@@ -1,5 +1,14 @@
 package org.testng;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.Writer;
+import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.*;
+import java.util.stream.Collectors;
 import org.apache.tools.ant.AntClassLoader;
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.Project;
@@ -13,21 +22,12 @@ import org.apache.tools.ant.taskdefs.PumpStreamHandler;
 import org.apache.tools.ant.types.*;
 import org.apache.tools.ant.types.resources.FileProvider;
 import org.apache.tools.ant.types.selectors.FilenameSelector;
+import org.jspecify.annotations.Nullable;
 import org.testng.internal.ant.AntReporterConfig;
 import org.testng.internal.ant.ClassNames;
 import org.testng.internal.ant.CommandLine;
 import org.testng.internal.ant.RunConfiguration;
 import org.testng.internal.ant.TestNGLauncher;
-
-import java.io.File;
-import java.io.IOException;
-import java.io.Writer;
-import java.lang.reflect.InvocationTargetException;
-import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * TestNG settings:
@@ -97,7 +97,8 @@ import java.util.stream.Collectors;
  */
 public class TestNGAntTask extends Task {
 
-  // The status of TestNG is a sum of these bits. They are copies: the class of TestNG that has them is
+  // The status of TestNG is a sum of these bits. They are copies: the class of TestNG that has them
+  // is
   // internal, and the task must run without TestNG or with any version of it.
   private static final int FAILED = 1;
   private static final int SKIPPED = 2;
@@ -108,18 +109,18 @@ public class TestNGAntTask extends Task {
   /** The start of each line of the {@code VerboseReporter} of TestNG. */
   private static final String VERBOSE_PREFIX = "[VerboseTestNG] ";
 
-  protected CommandlineJava m_javaCommand;
+  protected @Nullable CommandlineJava m_javaCommand;
 
   protected List<ResourceCollection> m_xmlFilesets = new ArrayList<>();
   protected List<ResourceCollection> m_classFilesets = new ArrayList<>();
-  protected File m_outputDir;
-  protected File m_testjar;
-  protected File m_workingDir;
-  private Integer m_timeout;
+  protected @Nullable File m_outputDir;
+  protected @Nullable File m_testjar;
+  protected @Nullable File m_workingDir;
+  private @Nullable Integer m_timeout;
   private final List<String> m_listeners = new ArrayList<>();
   private final List<String> m_methodselectors = new ArrayList<>();
-  private String m_objectFactory;
-  protected String m_testRunnerFactory;
+  private @Nullable String m_objectFactory;
+  protected @Nullable String m_testRunnerFactory;
   private boolean m_delegateCommandSystemProperties = false;
 
   protected Environment m_environment = new Environment();
@@ -138,24 +139,24 @@ public class TestNGAntTask extends Task {
 
   protected boolean m_assertEnabled = true;
   protected boolean m_haltOnFailure;
-  protected String m_onHaltTarget;
-  protected String m_failurePropertyName;
+  protected @Nullable String m_onHaltTarget;
+  protected @Nullable String m_failurePropertyName;
   protected boolean m_haltOnSkipped;
-  protected String m_skippedPropertyName;
+  protected @Nullable String m_skippedPropertyName;
   protected boolean m_haltOnFSP;
-  protected String m_fspPropertyName;
-  protected String m_includedGroups;
-  protected String m_excludedGroups;
-  protected String m_parallelMode;
-  protected String m_threadCount;
-  protected String m_dataproviderthreadCount;
-  protected String m_configFailurePolicy;
-  protected Boolean m_randomizeSuites;
-  public String m_useDefaultListeners;
+  protected @Nullable String m_fspPropertyName;
+  protected @Nullable String m_includedGroups;
+  protected @Nullable String m_excludedGroups;
+  protected @Nullable String m_parallelMode;
+  protected @Nullable String m_threadCount;
+  protected @Nullable String m_dataproviderthreadCount;
+  protected @Nullable String m_configFailurePolicy;
+  protected @Nullable Boolean m_randomizeSuites;
+  public @Nullable String m_useDefaultListeners;
   private String m_suiteName = "Ant-suite";
   private String m_testName = "Ant-test";
-  private Boolean m_skipFailedInvocationCounts;
-  private String m_methods;
+  private @Nullable Boolean m_skipFailedInvocationCounts;
+  private @Nullable String m_methods;
   private boolean forkJvm = true;
   private boolean m_ignoreMissedTestNames;
 
@@ -165,7 +166,6 @@ public class TestNGAntTask extends Task {
     junit,
     mixed
   }
-
 
   /** The list of report listeners added via &lt;reporter&gt; sub-element of the Ant task */
   private final List<AntReporterConfig> reporterConfigs = new ArrayList<>();
@@ -222,9 +222,11 @@ public class TestNGAntTask extends Task {
   }
 
   /**
-   * @param verbose the flag to log the command line. When verbose is set to true the command line
-   *     parameters are stored in a temporary file stored in the user's default temporary file
-   *     directory. The file created is prefixed with "testng".
+   * Sets the flag to log the command line.
+   *
+   * @param verbose the flag. When verbose is set to true the command line parameters are stored in
+   *     a temporary file stored in the user's default temporary file directory. The file created is
+   *     prefixed with "testng".
    */
   public void setDumpCommand(boolean verbose) {
     m_dump = verbose;
@@ -401,13 +403,13 @@ public class TestNGAntTask extends Task {
   @Deprecated
   // TestNG settings
   public void setJUnit(boolean value) {
-    //No Op
+    // No Op
   }
 
   @Deprecated
   // TestNG settings
   public void setMode(Mode mode) {
-    //No Op
+    // No Op
   }
 
   public void setForkJvm(boolean forkJvm) {
@@ -440,11 +442,11 @@ public class TestNGAntTask extends Task {
     m_excludedGroups = groups;
   }
 
-  private Integer m_verbose = null;
+  private @Nullable Integer m_verbose;
 
-  private Integer m_suiteThreadPoolSize;
+  private @Nullable Integer m_suiteThreadPoolSize;
 
-  private String m_xmlPathInJar;
+  private @Nullable String m_xmlPathInJar;
 
   public void setVerbose(Integer verbose) {
     m_verbose = verbose;
@@ -528,17 +530,16 @@ public class TestNGAntTask extends Task {
     boolean ownLauncher = TestNGLauncher.class.getName().equals(m_mainClass);
     printDebugInfo();
     File arguments = createTempFile("");
-    File status = ownLauncher ? createTempFile(".status") : null;
+    @Nullable File status = ownLauncher ? createTempFile(".status") : null;
     try {
       if (ownLauncher && !hasOwnArguments()) {
         writeConfiguration(arguments);
         cmd.createArgument().setValue(arguments.getAbsolutePath());
       } else {
-        writeArguments(
-            arguments, ownLauncher ? StandardCharsets.UTF_8 : Charset.defaultCharset());
+        writeArguments(arguments, ownLauncher ? StandardCharsets.UTF_8 : Charset.defaultCharset());
         cmd.createArgument().setValue("@" + arguments.getAbsolutePath());
       }
-      if (ownLauncher) {
+      if (status != null) {
         Environment.Variable property = new Environment.Variable();
         property.setKey(TestNGLauncher.STATUS_FILE);
         property.setValue(status.getAbsolutePath());
@@ -548,7 +549,7 @@ public class TestNGAntTask extends Task {
       ExecuteWatchdog watchdog = createWatchdog();
       int exitValue = executeAsForked(cmd, watchdog);
       boolean wasKilled = watchdog != null && watchdog.killedProcess();
-      actOnResult(ownLauncher ? readStatus(status, exitValue, wasKilled) : exitValue, wasKilled);
+      actOnResult(status != null ? readStatus(status, exitValue, wasKilled) : exitValue, wasKilled);
     } finally {
       // If the user asked to see the command, preserve the file.
       if (!m_dump) {
@@ -586,7 +587,7 @@ public class TestNGAntTask extends Task {
     }
   }
 
-  private void delete(File file) {
+  private void delete(@Nullable File file) {
     if (file != null && !file.delete()) {
       log("Cannot delete " + file, Project.MSG_VERBOSE);
       file.deleteOnExit();
@@ -605,8 +606,8 @@ public class TestNGAntTask extends Task {
   }
 
   /**
-   * Runs TestNG in the JVM of Ant, in a class loader of its own. It has the classes of the class path
-   * of the tests, then those of the task and of Ant. So two runs share no state of TestNG.
+   * Runs TestNG in the JVM of Ant, in a class loader of its own. It has the classes of the class
+   * path of the tests, then those of the task and of Ant. So two runs share no state of TestNG.
    */
   private <T> int runInThisJvm(Class<T> type, T configuration) {
     addTaskToClasspath();
@@ -664,8 +665,8 @@ public class TestNGAntTask extends Task {
    * Creates the arguments for the command line of TestNG.
    *
    * <p>The task only calls this method for another {@code suiteRunnerClass}, or if a subclass
-   * overrides it, for example to add an option. With TestNG 8, which has no command line, the launcher
-   * accepts only the options of this task.
+   * overrides it, for example to add an option. With TestNG 8, which has no command line, the
+   * launcher accepts only the options of this task.
    *
    * @return the arguments, one option or one value in each.
    */
@@ -677,8 +678,7 @@ public class TestNGAntTask extends Task {
   private boolean hasOwnArguments() {
     for (Class<?> type = getClass(); type != TestNGAntTask.class; type = type.getSuperclass()) {
       try {
-        type.getDeclaredMethod("createArguments");
-        return true;
+        return type.getDeclaredMethod("createArguments") != null;
       } catch (NoSuchMethodException e) {
         // Look at the superclass.
       }
@@ -731,7 +731,7 @@ public class TestNGAntTask extends Task {
     return configuration;
   }
 
-  private String createOutputDir() {
+  private @Nullable String createOutputDir() {
     if (m_outputDir == null) {
       return null;
     }
@@ -750,8 +750,7 @@ public class TestNGAntTask extends Task {
     if (getJavaCommand().getClasspath() != null) {
       classPath.append(getJavaCommand().getClasspath());
     }
-    AntClassLoader loader =
-        getProject().createClassLoader(getClass().getClassLoader(), classPath);
+    AntClassLoader loader = getProject().createClassLoader(getClass().getClassLoader(), classPath);
     loader.setParentFirst(false);
     try {
       ClassNames names = new ClassNames(classPath.list(), loader);
@@ -761,11 +760,11 @@ public class TestNGAntTask extends Task {
     }
   }
 
-  private static String blankToNull(String value) {
+  private static @Nullable String blankToNull(@Nullable String value) {
     return value == null || value.trim().isEmpty() ? null : value;
   }
 
-  /** @return the list of the XML file names. This method can be overridden by subclasses. */
+  /** Returns the names of the XML files. A subclass can override this method. */
   protected List<String> getSuiteFileNames() {
     return getFiles(m_xmlFilesets).stream().map(File::getAbsolutePath).collect(Collectors.toList());
   }
@@ -922,12 +921,9 @@ public class TestNGAntTask extends Task {
    * @param watchdog - A {@link ExecuteWatchdog} object.
    * @return the exit status of the subprocess or INVALID.
    */
-  protected int executeAsForked(CommandlineJava cmd, ExecuteWatchdog watchdog) {
+  protected int executeAsForked(CommandlineJava cmd, @Nullable ExecuteWatchdog watchdog) {
     Execute execute =
-        new Execute(
-            new TestNGLogSH(
-                this, Project.MSG_INFO, Project.MSG_WARN, isQuiet()),
-            watchdog);
+        new Execute(new TestNGLogSH(this, Project.MSG_INFO, Project.MSG_WARN, isQuiet()), watchdog);
     execute.setCommandline(cmd.getCommandline());
     execute.setAntRun(getProject());
     if (m_workingDir != null) {
@@ -958,7 +954,7 @@ public class TestNGAntTask extends Task {
     return retVal;
   }
 
-  /** @return the created (or create) the <CODE>CommandlineJava</CODE>. */
+  /** Returns the command line of the JVM of the tests, and creates it the first time. */
   protected CommandlineJava getJavaCommand() {
     if (null == m_javaCommand) {
       m_javaCommand = new CommandlineJava();
@@ -968,11 +964,13 @@ public class TestNGAntTask extends Task {
   }
 
   /**
+   * Creates the watchdog that stops the JVM after the timeout.
+   *
    * @return <code>null</code> if there is no timeout value, otherwise the watchdog instance.
    * @throws BuildException under unspecified circumstances
    * @since Ant 1.2
    */
-  protected ExecuteWatchdog createWatchdog() /*throws BuildException*/ {
+  protected @Nullable ExecuteWatchdog createWatchdog() {
     if (m_timeout == null) {
       return null;
     }
@@ -1008,7 +1006,7 @@ public class TestNGAntTask extends Task {
         || (null != m_testjar && m_testjar.isFile());
   }
 
-  private static boolean isEmpty(String value) {
+  private static boolean isEmpty(@Nullable String value) {
     return value == null || value.isEmpty();
   }
 
@@ -1046,7 +1044,8 @@ public class TestNGAntTask extends Task {
       for (Resource o : rc) {
         FileProvider provider = o.as(FileProvider.class);
         if (provider == null) {
-          throw new BuildException("Only resources that are files are supported: " + o.toLongString());
+          throw new BuildException(
+              "Only resources that are files are supported: " + o.toLongString());
         }
         File file = provider.getFile();
         if (file.isDirectory()) {
@@ -1072,6 +1071,7 @@ public class TestNGAntTask extends Task {
   public void setXmlPathInJar(String path) {
     m_xmlPathInJar = path;
   }
+
   /**
    * Add the referenced property set as system properties for the TestNG JVM.
    *
@@ -1116,7 +1116,7 @@ public class TestNGAntTask extends Task {
     private final Task task;
     private final boolean verbose;
 
-    public TestNGLogOS(Task task, int level, boolean verbose) {
+    TestNGLogOS(Task task, int level, boolean verbose) {
       super(task, level);
       this.task = task;
       this.verbose = verbose;

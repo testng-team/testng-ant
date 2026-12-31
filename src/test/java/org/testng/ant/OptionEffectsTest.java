@@ -8,8 +8,8 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 /**
- * Checks what each option of the task changes in a run. The CI runs these tests with TestNG 7 and with
- * TestNG 8.
+ * Checks what each option of the task changes in a run. The CI runs these tests with TestNG 7 and
+ * with TestNG 8.
  */
 public class OptionEffectsTest extends AntBuildTest {
 
@@ -95,8 +95,7 @@ public class OptionEffectsTest extends AntBuildTest {
 
   @Test
   public void failsForAMissedTestName() {
-    assertThatThrownBy(() -> build.run("missed-test-names"))
-        .isInstanceOf(BuildException.class);
+    assertThatThrownBy(() -> build.run("missed-test-names")).isInstanceOf(BuildException.class);
     assertThat(build.log()).contains("three");
     assertThat(build.results()).isEmpty();
   }

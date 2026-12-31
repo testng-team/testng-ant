@@ -9,6 +9,7 @@ import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
+import org.apache.tools.ant.BuildException;
 import org.testng.annotations.Test;
 
 public class RunConfigurationTest {
@@ -55,6 +56,13 @@ public class RunConfigurationTest {
     assertThatThrownBy(() -> RunConfiguration.fromProperties(properties))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("verbose needs a number: many");
+  }
+
+  @Test
+  public void refusesAReporterWithoutAClass() {
+    assertThatThrownBy(() -> new AntReporterConfig().serialize())
+        .isInstanceOf(BuildException.class)
+        .hasMessageContaining("classname");
   }
 
   private static RunConfiguration copy(RunConfiguration configuration) throws Exception {

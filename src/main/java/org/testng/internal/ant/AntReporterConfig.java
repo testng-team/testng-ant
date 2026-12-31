@@ -3,6 +3,8 @@ package org.testng.internal.ant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.apache.tools.ant.BuildException;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Used with the &lt;reporter&gt; sub-element of the Ant task
@@ -12,7 +14,7 @@ import java.util.stream.Collectors;
 public class AntReporterConfig {
 
   /** The class name of the reporter listener */
-  protected String className;
+  protected @Nullable String className;
 
   /** The properties of the reporter listener */
   private final List<Property> properties = new ArrayList<>();
@@ -27,6 +29,9 @@ public class AntReporterConfig {
 
   /** Returns the value of the {@code -reporter} option of TestNG. */
   public String serialize() {
+    if (className == null) {
+      throw new BuildException("The element <reporter> needs the attribute classname");
+    }
     if (properties.isEmpty()) {
       return className;
     }
@@ -36,8 +41,8 @@ public class AntReporterConfig {
   }
 
   public static class Property {
-    private String name;
-    private String value;
+    private @Nullable String name;
+    private @Nullable String value;
 
     public void setName(String name) {
       this.name = name;

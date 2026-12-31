@@ -4,13 +4,14 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Finds the names of the test classes from the paths of their class files or source files.
  *
  * <p>A path does not say where the package starts. So this looks for a directory of the class path
- * that has the file, or else for a class of the class path that has the end of the path as its name.
- * The directories must follow the packages. It does not read the files.
+ * that has the file, or else for a class of the class path that has the end of the path as its
+ * name. The directories must follow the packages. It does not read the files.
  */
 public final class ClassNames {
 
@@ -74,10 +75,8 @@ public final class ClassNames {
     roots.sort(DEEPEST_FIRST);
   }
 
-  private String findClass(String relativePath) {
+  private @Nullable String findClass(String relativePath) {
     String resource = relativePath.replace(File.separatorChar, '/');
-    return classLoader.getResource(resource + ".class") != null
-        ? resource.replace('/', '.')
-        : null;
+    return classLoader.getResource(resource + ".class") != null ? resource.replace('/', '.') : null;
   }
 }

@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntSupplier;
+import org.jspecify.annotations.Nullable;
 import org.testng.ITestListener;
 import org.testng.TestNG;
 import org.testng.TestNGException;
@@ -23,7 +24,8 @@ import org.testng.TestNGException;
  * older versions do not have all the setters, so {@link CommandLine} writes the arguments of their
  * command line. TestNG 8 has no command line in {@code testng.jar}.
  *
- * <p>This class must link with each version, so it calls by reflection what some of them do not have.
+ * <p>This class must link with each version, so it calls by reflection what some of them do not
+ * have.
  */
 public final class TestNGLauncher {
 
@@ -36,8 +38,10 @@ public final class TestNGLauncher {
   /** The system property with the path of the file that gets the status of the run. */
   public static final String STATUS_FILE = "testng.ant.status.file";
 
-  // The class of the listener gives these, because the command line of TestNG creates the instance from
-  // the name of the class: before 6.10, its command line has no other way to take a reporter. The task gives each run
+  // The class of the listener gives these, because the command line of TestNG creates the instance
+  // from
+  // the name of the class: before 6.10, its command line has no other way to take a reporter. The
+  // task gives each run
   // its own JVM or class loader, so each run has its own state.
   private static volatile boolean completed;
   private static final AtomicInteger STARTED_SUITES = new AtomicInteger();
@@ -60,8 +64,8 @@ public final class TestNGLauncher {
   /**
    * Runs TestNG, writes the status to {@link #STATUS_FILE}, and exits with it.
    *
-   * @param args the path of a file with the properties of a {@link RunConfiguration}, or {@code @} and
-   *     the path of a file with one argument on each line. Both are in UTF-8.
+   * @param args the path of a file with the properties of a {@link RunConfiguration}, or {@code @}
+   *     and the path of a file with one argument on each line. Both are in UTF-8.
    */
   public static void main(String[] args) throws IOException {
     // Read it first: a test can change the system properties.
@@ -92,20 +96,18 @@ public final class TestNGLauncher {
    * @return the status of the run, or {@link #ABORTED}.
    */
   public static int run(Properties properties) {
-    return runOrAbort(
-        () -> {
-          checkThatAntIsSafe();
-          return runConfiguration(RunConfiguration.fromProperties(properties));
-        });
+    return runOrAbort(() -> {
+      checkThatAntIsSafe();
+      return runConfiguration(RunConfiguration.fromProperties(properties));
+    });
   }
 
   /** Like {@link #run(Properties)}, with the arguments of a subclass of the task. */
   public static int run(List<String> args) {
-    return runOrAbort(
-        () -> {
-          checkThatAntIsSafe();
-          return runArguments(args);
-        });
+    return runOrAbort(() -> {
+      checkThatAntIsSafe();
+      return runArguments(args);
+    });
   }
 
   private static int runOrAbort(IntSupplier run) {
@@ -147,8 +149,7 @@ public final class TestNGLauncher {
     }
     TestNG testng = runCommandLine(privateMain, arguments);
     // The status does not tell: before 7.13, it is the one of a run without tests.
-    boolean isCompleted =
-        reporter ? isCompleted() : FINISHED_SUITES.get() >= countSuites(args);
+    boolean isCompleted = reporter ? isCompleted() : FINISHED_SUITES.get() >= countSuites(args);
     return isCompleted ? testng.getStatus() : ABORTED;
   }
 
@@ -226,7 +227,7 @@ public final class TestNGLauncher {
     return result;
   }
 
-  private static Method findPrivateMain() {
+  private static @Nullable Method findPrivateMain() {
     try {
       return TestNG.class.getMethod("privateMain", String[].class, ITestListener.class);
     } catch (NoSuchMethodException e) {
@@ -245,7 +246,7 @@ public final class TestNGLauncher {
       if (cause instanceof Error) {
         throw (Error) cause;
       }
-      throw new TestNGException(cause);
+      throw new TestNGException(cause == null ? e : cause);
     } catch (IllegalAccessException e) {
       throw new TestNGException(e);
     }

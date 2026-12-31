@@ -56,7 +56,9 @@ final class AntBuild {
     return rule.getFullLog() + rule.getOutput() + rule.getError();
   }
 
-  /** The result of each method that ran in the last target, such as {@code Sample.method passed}. */
+  /**
+   * The result of each method that ran in the last target, such as {@code Sample.method passed}.
+   */
   List<String> results() {
     return results(1);
   }

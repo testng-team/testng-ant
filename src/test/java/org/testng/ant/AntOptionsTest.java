@@ -189,8 +189,7 @@ public class AntOptionsTest extends AntBuildTest {
   @Test(description = "testng-ant#12")
   public void acceptsACommaAndASpaceInThePaths() {
     build.run("comma-and-space");
-    assertThat(build.results())
-        .containsExactly("OnlyHere.test passed", "OnlyHere.test passed");
+    assertThat(build.results()).containsExactly("OnlyHere.test passed", "OnlyHere.test passed");
     assertThat(build.tests()).containsExactly("My suite/Ant-test", "My sources/Ant-test");
     assertThat(build.directory().resolve("Project, Test/output")).isDirectory();
   }
@@ -235,7 +234,8 @@ public class AntOptionsTest extends AntBuildTest {
     build.run(target);
     // The command, at the level verbose, has the paths of the arguments and of the status.
     Matcher files =
-        Pattern.compile("'(?:-Dtestng\\.ant\\.status\\.file=)?([^']*testng\\d+(?:\\.status)?)'").matcher(build.log());
+        Pattern.compile("'(?:-Dtestng\\.ant\\.status\\.file=)?([^']*testng\\d+(?:\\.status)?)'")
+            .matcher(build.log());
     for (int i = 0; i < 2; i++) {
       assertThat(files.find()).isTrue();
       assertThat(Paths.get(files.group(1))).doesNotExist();

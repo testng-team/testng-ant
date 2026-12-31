@@ -38,8 +38,7 @@ public class PackagedTaskIT {
             .filter(entry -> entry.endsWith(".jar"))
             .map(Paths::get)
             .filter(
-                jar ->
-                    !jar.getFileName().toString().matches("(ant|assertj|byte-buddy|surefire).*"))
+                jar -> !jar.getFileName().toString().matches("(ant|assertj|byte-buddy|surefire).*"))
             .collect(Collectors.toList());
     assertThat(libraries)
         .extracting(jar -> jar.getFileName().toString())
@@ -106,8 +105,7 @@ public class PackagedTaskIT {
   private static void delete(Path directory) throws IOException {
     if (Files.exists(directory)) {
       try (Stream<Path> files = Files.walk(directory)) {
-        for (Path file :
-            files.sorted((a, b) -> b.compareTo(a)).collect(Collectors.toList())) {
+        for (Path file : files.sorted((a, b) -> b.compareTo(a)).collect(Collectors.toList())) {
           Files.delete(file);
         }
       }

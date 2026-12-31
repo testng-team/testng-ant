@@ -3,54 +3,57 @@ package org.testng.internal.ant;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
+import org.jspecify.annotations.Nullable;
 
 /**
- * What the task asks TestNG to run. A field is null, or an empty list, when the task does not set it.
+ * What the task asks TestNG to run. A field is null, or an empty list, when the task does not set
+ * it.
  *
- * <p>The task and its launcher can be in different JVMs or class loaders, so {@link #toProperties()}
- * gives the configuration as a type of the JDK. To add an option, add a field here, and use it in
- * {@link TestNGConfigurer} and {@link CommandLine}.
+ * <p>The task and its launcher can be in different JVMs or class loaders, so {@link
+ * #toProperties()} gives the configuration as a type of the JDK. To add an option, add a field
+ * here, and use it in {@link TestNGConfigurer} and {@link CommandLine}.
  */
 public final class RunConfiguration {
 
-  public Boolean skipFailedInvocationCounts;
-  public Integer verbose;
-  public Boolean useDefaultListeners;
-  public String outputDirectory;
-  public String testJar;
-  public String xmlPathInJar;
+  public @Nullable Boolean skipFailedInvocationCounts;
+  public @Nullable Integer verbose;
+  public @Nullable Boolean useDefaultListeners;
+  public @Nullable String outputDirectory;
+  public @Nullable String testJar;
+  public @Nullable String xmlPathInJar;
 
   /** Separated by commas, as in the public API of TestNG. */
-  public String groups;
+  public @Nullable String groups;
 
   /** Separated by commas, as in the public API of TestNG. */
-  public String excludedGroups;
+  public @Nullable String excludedGroups;
 
   /** The names of the classes, or the paths of those that the task did not find. */
   public List<String> classes = new ArrayList<>();
 
   public List<String> listeners = new ArrayList<>();
   public List<String> methodSelectors = new ArrayList<>();
-  public String objectFactory;
-  public String testRunnerFactory;
-  public String parallel;
-  public String configFailurePolicy;
-  public Boolean randomizeSuites;
+  public @Nullable String objectFactory;
+  public @Nullable String testRunnerFactory;
+  public @Nullable String parallel;
+  public @Nullable String configFailurePolicy;
+  public @Nullable Boolean randomizeSuites;
 
   /** The value of the attribute. The launcher reads the number, so a wrong one is a failed run. */
-  public String threadCount;
+  public @Nullable String threadCount;
 
   /** See {@link #threadCount}. */
-  public String dataProviderThreadCount;
+  public @Nullable String dataProviderThreadCount;
 
-  public Integer suiteThreadPoolSize;
-  public String suiteName;
-  public String testName;
+  public @Nullable Integer suiteThreadPoolSize;
+  public @Nullable String suiteName;
+  public @Nullable String testName;
   public List<String> testNames = new ArrayList<>();
-  public Boolean ignoreMissedTestNames;
+  public @Nullable Boolean ignoreMissedTestNames;
   public List<String> methods = new ArrayList<>();
 
   /** Each one as TestNG reads it, for example {@code org.example.Reporter:property=value}. */
@@ -68,8 +71,11 @@ public final class RunConfiguration {
         for (String element : getList(field)) {
           properties.setProperty(field.getName() + "." + index++, element);
         }
-      } else if (get(field) != null) {
-        properties.setProperty(field.getName(), get(field).toString());
+      } else {
+        Object value = get(field);
+        if (value != null) {
+          properties.setProperty(field.getName(), value.toString());
+        }
       }
     }
     return properties;
@@ -107,7 +113,7 @@ public final class RunConfiguration {
     }
   }
 
-  Object get(Field field) {
+  @Nullable Object get(Field field) {
     try {
       return field.get(this);
     } catch (IllegalAccessException e) {
@@ -117,7 +123,7 @@ public final class RunConfiguration {
 
   @SuppressWarnings("unchecked") // Each list has strings.
   List<String> getList(Field field) {
-    return (List<String>) get(field);
+    return (List<String>) Objects.requireNonNull(get(field));
   }
 
   /** Sets a field that is not a list from the text of its value. */

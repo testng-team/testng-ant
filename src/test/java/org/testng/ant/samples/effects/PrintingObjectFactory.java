@@ -3,6 +3,7 @@ package org.testng.ant.samples.effects;
 import java.lang.reflect.Constructor;
 import org.testng.ITestObjectFactory;
 
+@SuppressWarnings("NullAway") // The default methods of TestNG return a nullable value.
 public class PrintingObjectFactory implements ITestObjectFactory {
 
   @Override
