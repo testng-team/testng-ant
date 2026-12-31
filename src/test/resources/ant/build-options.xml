@@ -190,6 +190,16 @@ public class OnlyHere {
     </target>
 
 
+    <fileset id="accents" dir="target/test-classes" includes="**/samples/AccentsSample.class"/>
+    <target name="another-charset">
+        <run classfilesetref="accents" groups="accentu&#233; &#26085;&#26412;" dumpcommand="true">
+            <jvmarg value="-Dfile.encoding=ISO-8859-1"/>
+        </run>
+    </target>
+    <target name="verbose-reporter-in-the-same-jvm">
+        <run classfilesetref="accents" forkjvm="false" haltonfailure="true"/>
+    </target>
+
     <target name="same-jvm">
         <run classfilesetref="outcomes"
                 forkjvm="false" groups="passes,skips" skippedproperty="skipped" haltonfailure="true"/>
