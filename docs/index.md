@@ -71,6 +71,8 @@ If TestNG stops before the end of the tests, the build fails, even without `halt
 * A test calls `System.exit`, or the forked JVM crashes.
 * The run takes longer than `timeOut`.
 
+With `forkJvm="false"`, a test that calls `System.exit` stops Ant, and the task cannot prevent it. Keep the default, `true`, for tests that you do not control.
+
 With another `suiteRunnerClass`, the task knows only the exit status of the JVM. A status from 1 to 15 is then a normal end of TestNG, so the task cannot tell a JVM that did not start from a failed test.
 
 ## TestNG modes

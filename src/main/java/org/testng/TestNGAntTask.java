@@ -627,13 +627,18 @@ public class TestNGAntTask extends Task {
   /**
    * Returns the status that the launcher wrote. Without it, the JVM stopped before the end: for
    * example TestNG is missing, or a test called {@code System.exit}. Then the status of the JVM can
-   * be 0, or 1 as for a failed test.
+   * be 0, or 1 as for a failed test. The JVM can also stop with another status after the launcher
+   * wrote its own, for example in a shutdown hook.
    */
   private int readStatus(File file, int exitValue, boolean wasKilled) {
     try {
       String status = new String(Files.readAllBytes(file.toPath()), StandardCharsets.US_ASCII);
       if (!status.isEmpty()) {
-        return Integer.parseInt(status);
+        int result = Integer.parseInt(status);
+        if (wasKilled || result == exitValue) {
+          return result;
+        }
+        log("TestNG ended with the status " + status, Project.MSG_ERR);
       }
     } catch (IOException | NumberFormatException e) {
       log(e, Project.MSG_ERR);

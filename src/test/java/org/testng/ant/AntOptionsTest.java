@@ -87,6 +87,7 @@ public class AntOptionsTest {
       {"stopped-after-the-reports", "true"},
       {"stopped-after-the-reports", "false"},
       {"stopped-exit", "true"},
+      {"stopped-halt", "true"},
       {"stopped-without-testng", "true"},
     };
   }
