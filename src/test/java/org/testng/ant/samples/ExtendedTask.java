@@ -4,7 +4,10 @@ import java.util.List;
 import org.testng.TestNGAntTask;
 import org.testng.ant.internal.AntReporterConfig;
 
-/** A subclass that changes the arguments and sees the reporters, as existing extensions of the task do. */
+/**
+ * A subclass that changes the arguments and sees the reporters, as existing extensions of the task
+ * do.
+ */
 public class ExtendedTask extends TestNGAntTask {
 
   private String options = "";
