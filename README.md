@@ -67,7 +67,20 @@ Each push to `main` publishes the snapshot to `https://central.sonatype.com/repo
 
 ### Releases
 
-First, complete [CHANGELOG.md](CHANGELOG.md), which has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rename `[Unreleased]` to the version and its date, for example `[2.0.0] - 2027-01-31`, add its link at the end of the file, and add a new empty `[Unreleased]` section. For 2.0.0, also remove the text about the unreleased version from this file, `docs/index.md` and `docs/sample.md`: `grep -rn "not released yet" README.md docs` finds it. To use it for the GitHub release, save a draft release for the new tag: the workflow publishes this draft. Without a draft, GitHub writes the notes from the pull requests.
+First, complete [CHANGELOG.md](CHANGELOG.md), which has the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For example, for 2.0.0:
+
+* Rename `[Unreleased]` to `[2.0.0] - 2027-01-31`, with the date of the release, and remove its text "Next release: 2.0.0.".
+* Add a new empty `[Unreleased]` section above it.
+* At the end of the file, replace the link of `[Unreleased]` with these two:
+
+  ```text
+  [Unreleased]: https://github.com/testng-team/testng-ant/compare/v2.0.0...HEAD
+  [2.0.0]: https://github.com/testng-team/testng-ant/compare/v1.0.0...v2.0.0
+  ```
+
+For 2.0.0, also remove the text about the unreleased version from this file, `docs/index.md` and `docs/sample.md`: `grep -rn "not released yet" README.md docs` finds it.
+
+To use the changelog for the GitHub release, save a draft release for the new tag: the workflow publishes this draft. Without a draft, GitHub writes the notes from the pull requests.
 
 In the *Actions* tab, select **Release**, then **Run workflow**. Every field is optional:
 

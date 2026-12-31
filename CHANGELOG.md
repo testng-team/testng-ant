@@ -9,11 +9,11 @@ Before 1.0.0, the task was in TestNG. The sections `TestNG x.y` have the version
 
 ## [Unreleased]
 
-Next release: 2.0.0. One jar now works with TestNG 4.4.7 to 8, on Ant 1.10.0 or higher and Java 8 or higher. The [README](README.md#supported-versions) says what is tested for each version.
+Next release: 2.0.0. One jar now works with TestNG 4.4.7 to 7.13, on Ant 1.10.0 or higher and Java 8 or higher. The support of TestNG 8, which needs Java 21, is experimental: its last version is 8.0.0-beta2, and the tests run with it. The [README](README.md#supported-versions) says what is tested for each version.
 
 ### Added
 
-- TestNG 8. You do not need `testng-cli` or `testng-cli-jcommander` ([#18](https://github.com/testng-team/testng-ant/pull/18)).
+- Experimental support of TestNG 8, tested with 8.0.0-beta2. You do not need `testng-cli` or `testng-cli-jcommander` ([#18](https://github.com/testng-team/testng-ant/pull/18)).
 - TestNG 4.4.7 to 7.9.0, and Java 8 ([#21](https://github.com/testng-team/testng-ant/pull/21)).
 - `<taskdef resource="testngtasks"/>`, which TestNG 7.13 no longer has. The class path of the task needs only `testng-ant.jar` ([#13](https://github.com/testng-team/testng-ant/issues/13)).
 - The test classes can come from any nested resource collection of files, such as `<fileset>` or `<union>` ([#11](https://github.com/testng-team/testng-ant/issues/11)).
