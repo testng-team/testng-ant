@@ -11,10 +11,10 @@ import org.apache.tools.ant.taskdefs.PumpStreamHandler;
 import org.apache.tools.ant.types.*;
 import org.apache.tools.ant.types.resources.FileResource;
 import org.apache.tools.ant.types.selectors.FilenameSelector;
-import org.testng.collections.Lists;
 import org.testng.internal.ExitCode;
 import org.testng.internal.Utils;
 import org.testng.internal.ant.AntReporterConfig;
+import org.testng.internal.ant.TestNGLauncher;
 import org.testng.log4testng.Logger;
 import org.testng.reporters.VerboseReporter;
 
@@ -103,22 +103,22 @@ public class TestNGAntTask extends Task {
 
   protected CommandlineJava m_javaCommand;
 
-  protected List<ResourceCollection> m_xmlFilesets = Lists.newArrayList();
-  protected List<ResourceCollection> m_classFilesets = Lists.newArrayList();
+  protected List<ResourceCollection> m_xmlFilesets = new ArrayList<>();
+  protected List<ResourceCollection> m_classFilesets = new ArrayList<>();
   protected File m_outputDir;
   protected File m_testjar;
   protected File m_workingDir;
   private Integer m_timeout;
-  private final List<String> m_listeners = Lists.newArrayList();
-  private final List<String> m_methodselectors = Lists.newArrayList();
+  private final List<String> m_listeners = new ArrayList<>();
+  private final List<String> m_methodselectors = new ArrayList<>();
   private String m_objectFactory;
   protected String m_testRunnerFactory;
   private boolean m_delegateCommandSystemProperties = false;
 
   protected Environment m_environment = new Environment();
 
-  /** The suite runner name (defaults to TestNG.class.getName(). */
-  protected String m_mainClass = TestNG.class.getName();
+  /** The name of the main class of the forked JVM. */
+  protected String m_mainClass = TestNGLauncher.class.getName();
 
   /**
    * True if the temporary file created by the Ant Task for command line parameters to TestNG should
@@ -162,7 +162,7 @@ public class TestNGAntTask extends Task {
   private static final Logger LOGGER = Logger.getLogger(TestNGAntTask.class);
 
   /** The list of report listeners added via &lt;reporter&gt; sub-element of the Ant task */
-  private final List<AntReporterConfig> reporterConfigs = Lists.newArrayList();
+  private final List<AntReporterConfig> reporterConfigs = new ArrayList<>();
 
   private String m_testNames = "";
 
@@ -495,8 +495,7 @@ public class TestNGAntTask extends Task {
     List<String> argv = createArguments();
 
     if (!forkJvm) {
-      TestNG tng = TestNG.privateMain(argv.toArray(new String[0]), null);
-      actOnResult(tng.getStatus(), false);
+      actOnResult(TestNGLauncher.run(argv), false);
       return;
     }
 
@@ -535,7 +534,9 @@ public class TestNGAntTask extends Task {
 
     printDebugInfo(fileName);
 
-    createClasspath().setLocation(findJar());
+    createClasspath().setLocation(findJar(getClass()));
+    // A subclass can come from another jar.
+    createClasspath().setLocation(findJar(TestNGLauncher.class));
 
     cmd.createArgument().setValue("@" + fileName);
 
@@ -550,7 +551,7 @@ public class TestNGAntTask extends Task {
   }
 
   protected List<String> createArguments() {
-    List<String> argv = Lists.newArrayList();
+    List<String> argv = new ArrayList<>();
     addBooleanIfTrue(
         argv, CommandLineArgs.SKIP_FAILED_INVOCATION_COUNTS, m_skipFailedInvocationCounts);
     addIntegerIfNotNull(argv, CommandLineArgs.LOG, m_verbose);
@@ -561,7 +562,8 @@ public class TestNGAntTask extends Task {
     addStringIfNotBlank(argv, CommandLineArgs.EXCLUDED_GROUPS, m_excludedGroups);
     addFilesOfRCollection(argv, CommandLineArgs.TEST_CLASS, m_classFilesets);
     addListOfStringIfNotEmpty(argv, CommandLineArgs.LISTENER, m_listeners);
-    addListOfStringIfNotEmpty(argv, CommandLineArgs.METHOD_SELECTORS, m_methodselectors);
+    // TestNG 7 separates the listeners with a semicolon or a comma, and the selectors with a comma.
+    addArgumentsIfNotEmpty(argv, CommandLineArgs.METHOD_SELECTORS, m_methodselectors, ",");
     addStringIfNotNull(argv, CommandLineArgs.OBJECT_FACTORY, m_objectFactory);
     addStringIfNotNull(argv, CommandLineArgs.TEST_RUNNER_FACTORY, m_testRunnerFactory);
     addStringIfNotNull(argv, CommandLineArgs.PARALLEL, m_parallelMode);
@@ -672,7 +674,7 @@ public class TestNGAntTask extends Task {
 
   /** @return the list of the XML file names. This method can be overridden by subclasses. */
   protected List<String> getSuiteFileNames() {
-    return Lists.newArrayList(getFiles(m_xmlFilesets));
+    return getFiles(m_xmlFilesets);
   }
 
   private void delegateCommandSystemProperties() {
@@ -904,8 +906,7 @@ public class TestNGAntTask extends Task {
     return fs;
   }
 
-  private File findJar() {
-    Class<?> thisClass = getClass();
+  private File findJar(Class<?> thisClass) {
     String resource = thisClass.getName().replace('.', '/') + ".class";
     URL url = thisClass.getClassLoader().getResource(resource);
 
@@ -986,7 +987,7 @@ public class TestNGAntTask extends Task {
    * @throws BuildException if the resource collection is not a file resource
    */
   private List<String> getFiles(List<ResourceCollection> resources) throws BuildException {
-    List<String> files = Lists.newArrayList();
+    List<String> files = new ArrayList<>();
     for (ResourceCollection rc : resources) {
       for (Resource o : rc) {
         if (o instanceof FileResource) {

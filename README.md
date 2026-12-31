@@ -5,7 +5,8 @@ This repository houses the code related to TestNG Ant integration so as to help 
 ## Pre-requisites
 
 * JDK11 (or) Higher
-* TestNG `v.7.10.2` or higher on the CLASSPATH.
+* TestNG `v.7.10.2` or higher on the CLASSPATH, with its dependencies.
+* With TestNG 8: JDK 21 or higher, for Ant and for the tests. You do not need `testng-cli` or `testng-cli-jcommander`.
 
 ## Jar location
 
