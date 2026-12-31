@@ -54,6 +54,21 @@
         </testng>
         <expect run="groups" methods="passes" failed="false" skipped="false"/>
 
+        <!-- This JVM of Ant does not check the assertions of Java: see run.sh. -->
+        <testng classpathref="tests" outputdir="${work}/output/asserts"
+                failureproperty="asserts.failed" skippedproperty="asserts.skipped">
+            <sysproperty key="ran" value="${work}/asserts.txt"/>
+            <classfileset dir="${work}/classes" includes="it/JavaAssertion.class"/>
+        </testng>
+        <expect run="asserts" methods="asserts" failed="true" skipped="false"/>
+
+        <testng classpathref="tests" outputdir="${work}/output/no-asserts" enableassert="false"
+                failureproperty="no-asserts.failed" skippedproperty="no-asserts.skipped">
+            <sysproperty key="ran" value="${work}/no-asserts.txt"/>
+            <classfileset dir="${work}/classes" includes="it/JavaAssertion.class"/>
+        </testng>
+        <expect run="no-asserts" methods="asserts" failed="false" skipped="false"/>
+
         <!-- TestNG has a copy of the DTD. TestNG 7.0.0-beta3 and older know it by its http address, and
              TestNG 7.3.0 refuses this address. -->
         <condition property="dtd" value="http://testng.org/" else="https://testng.org/">
@@ -98,8 +113,12 @@
         <antcall target="ant-jvm-wrong-option"/>
         <antcall target="ant-jvm"/>
         <antcall target="ant-jvm-refused"/>
+        <antcall target="ant-jvm-asserts"/>
+        <antcall target="ant-jvm-no-asserts"/>
         <antcall target="another-testng"/>
         <antcall target="another-testng-in-ant-jvm"/>
+        <antcall target="testng-of-the-task"/>
+        <antcall target="dependencies-of-the-task"/>
 
         <!-- run.sh needs this file: an exit of the JVM with the status 0 is not a success. -->
         <touch file="${work}/finished"/>
@@ -131,6 +150,23 @@
         <expect run="ant-jvm" methods="" failed="true" skipped="false"/>
     </target>
 
+    <target name="ant-jvm-asserts" unless="ant-jvm.refused">
+        <delete file="${work}/ant-jvm.txt"/>
+        <testng forkjvm="false" classpathref="tests" outputdir="${work}/output/ant-jvm"
+                failureproperty="ant-jvm.failed" skippedproperty="ant-jvm.skipped">
+            <classfileset dir="${work}/classes" includes="it/JavaAssertion.class"/>
+        </testng>
+        <expect run="ant-jvm" methods="asserts" failed="true" skipped="false"/>
+    </target>
+    <target name="ant-jvm-no-asserts" unless="ant-jvm.refused">
+        <delete file="${work}/ant-jvm.txt"/>
+        <testng forkjvm="false" classpathref="tests" outputdir="${work}/output/ant-jvm" enableassert="false"
+                failureproperty="ant-jvm.failed" skippedproperty="ant-jvm.skipped">
+            <classfileset dir="${work}/classes" includes="it/JavaAssertion.class"/>
+        </testng>
+        <expect run="ant-jvm" methods="asserts" failed="false" skipped="false"/>
+    </target>
+
     <!-- The class path of the task has another TestNG, which fails when a run loads it. -->
     <target name="another-testng-task">
         <mkdir dir="${work}/other"/>
@@ -157,6 +193,40 @@
             <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
         </testng-beside-another>
         <expect run="ant-jvm" methods="passes" failed="false" skipped="false"/>
+    </target>
+
+    <!-- The class path of the task has a complete TestNG, but the one of the tests has none, or has
+         TestNG without its dependencies. The tests must not run with the classes of the task. -->
+    <target name="testng-with-the-task">
+        <taskdef name="testng-with-the-task" classname="org.testng.TestNGAntTask">
+            <classpath>
+                <fileset dir="${work}/lib" includes="*.jar"/>
+                <pathelement location="${testng-ant.jar}"/>
+            </classpath>
+        </taskdef>
+    </target>
+    <target name="testng-of-the-task" depends="testng-with-the-task" unless="ant-jvm.refused">
+        <delete file="${work}/ant-jvm.txt"/>
+        <testng-with-the-task forkjvm="false" outputdir="${work}/output/testng-of-the-task"
+                              failureproperty="ant-jvm.failed" skippedproperty="ant-jvm.skipped">
+            <classpath>
+                <pathelement location="${work}/classes"/>
+            </classpath>
+            <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
+        </testng-with-the-task>
+        <expect run="ant-jvm" methods="" failed="true" skipped="false"/>
+    </target>
+    <target name="dependencies-of-the-task" depends="testng-with-the-task" unless="ant-jvm.refused">
+        <delete file="${work}/ant-jvm.txt"/>
+        <testng-with-the-task forkjvm="false" outputdir="${work}/output/dependencies-of-the-task"
+                              failureproperty="ant-jvm.failed" skippedproperty="ant-jvm.skipped">
+            <classpath>
+                <pathelement location="${work}/classes"/>
+                <fileset dir="${work}/lib" includes="testng-*.jar"/>
+            </classpath>
+            <classfileset dir="${work}/classes" includes="it/Outcomes.class"/>
+        </testng-with-the-task>
+        <expect run="ant-jvm" methods="" failed="true" skipped="false"/>
     </target>
 
     <!-- The command line of TestNG 7.12 and older calls System.exit for this value. -->

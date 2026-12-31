@@ -24,7 +24,7 @@ public class Outcomes {
     ran("skips");
   }
 
-  private static synchronized void ran(String method) throws IOException {
+  static synchronized void ran(String method) throws IOException {
     try (FileWriter writer = new FileWriter(System.getProperty("ran"), true)) {
       writer.write(method + "\n");
     }

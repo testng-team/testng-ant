@@ -261,6 +261,12 @@ public class OnlyHere {
         </extended>
     </target>
 
+    <target name="java-assertion">
+        <run forkjvm="${fork}" enableassert="${assert}" haltonfailure="true">
+            <classfileset dir="target/test-classes" includes="**/samples/JavaAssertionSample.class"/>
+        </run>
+    </target>
+
     <target name="same-jvm">
         <run classfilesetref="outcomes"
                 forkjvm="false" groups="passes,skips" skippedproperty="skipped" haltonfailure="true"/>

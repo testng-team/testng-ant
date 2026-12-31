@@ -44,6 +44,7 @@ import org.jspecify.annotations.Nullable;
 import org.testng.ant.internal.AntReporterConfig;
 import org.testng.ant.internal.ClassNames;
 import org.testng.ant.internal.CommandLine;
+import org.testng.ant.internal.JdkAndAntClassLoader;
 import org.testng.ant.internal.NameList;
 import org.testng.ant.internal.RunConfiguration;
 import org.testng.ant.internal.RunConfigurationCodec;
@@ -634,14 +635,17 @@ public class TestNGAntTask extends Task {
 
   /**
    * Runs TestNG in the JVM of Ant, in a class loader of its own. It has the classes of the class
-   * path of the tests, then those of the task and of Ant. So two runs share no state of TestNG.
+   * path of the tests and of the task, then those of Ant and of the JDK. So two runs share no state
+   * of TestNG, and TestNG cannot come from the class path of the task.
    */
   private <T> int runInThisJvm(Class<T> type, T configuration) {
     addTaskToClasspath();
     AntClassLoader loader =
-        getProject()
-            .createClassLoader(getClass().getClassLoader(), getJavaCommand().getClasspath());
+        getProject().createClassLoader(new JdkAndAntClassLoader(), getJavaCommand().getClasspath());
     loader.setParentFirst(false);
+    // As in a new JVM, the options -ea and -da of the JVM of Ant have no effect on the tests.
+    loader.clearAssertionStatus();
+    loader.setDefaultAssertionStatus(m_assertEnabled);
     loader.setThreadContextLoader();
     try {
       return (Integer)
@@ -655,7 +659,10 @@ public class TestNGAntTask extends Task {
       }
       throw new BuildException(e.getCause());
     } catch (ReflectiveOperationException | LinkageError e) {
-      log("Cannot start TestNG. Is it on the class path?", e, Project.MSG_ERR);
+      log(
+          "Cannot start TestNG. Is it on the class path of the tests? The one of the task does not count.",
+          e,
+          Project.MSG_ERR);
       return TestNGLauncher.ABORTED;
     } finally {
       loader.resetThreadContextLoader();

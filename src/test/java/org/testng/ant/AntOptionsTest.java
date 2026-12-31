@@ -234,6 +234,25 @@ public class AntOptionsTest extends AntBuildTest {
     return new Object[][] {{"true"}, {"false"}};
   }
 
+  // Surefire enables the assertions in this JVM. src/it/build.xml runs Ant without them.
+  @Test(dataProvider = "forks", description = "testng-ant#43")
+  public void checksTheAssertionsOfJava(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("assert", "true");
+    assertThatThrownBy(() -> build.run("java-assertion"))
+        .isInstanceOf(BuildException.class)
+        .hasMessage("The tests failed.");
+    assertThat(build.results()).containsExactly("JavaAssertionSample.asserts failed");
+  }
+
+  @Test(dataProvider = "forks", description = "testng-ant#43")
+  public void ignoresTheAssertionsOfJava(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("assert", "false");
+    build.run("java-assertion");
+    assertThat(build.results()).containsExactly("JavaAssertionSample.asserts passed");
+  }
+
   @Test(dataProvider = "forks")
   public void usesTheArgumentsOfASubclass(String fork) {
     build.setProperty("fork", fork);
