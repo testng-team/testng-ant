@@ -66,6 +66,17 @@
         </snapshotRepository>
     </distributionManagement>
 
+    <dependencyManagement>
+        <dependencies>
+            <!-- ant-testutil brings it. That of Ant 1.10.0 is 4.11, and Surefire 3.7 needs 4.12 or higher. -->
+            <dependency>
+                <groupId>junit</groupId>
+                <artifactId>junit</artifactId>
+                <version>4.13.2</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
         <dependency>
             <groupId>org.apache.ant</groupId>
