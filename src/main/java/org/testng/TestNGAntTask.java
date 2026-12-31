@@ -44,6 +44,7 @@ import org.jspecify.annotations.Nullable;
 import org.testng.ant.internal.AntReporterConfig;
 import org.testng.ant.internal.ClassNames;
 import org.testng.ant.internal.CommandLine;
+import org.testng.ant.internal.JdkAndAntClassLoader;
 import org.testng.ant.internal.NameList;
 import org.testng.ant.internal.RunConfiguration;
 import org.testng.ant.internal.RunConfigurationCodec;
@@ -535,6 +536,7 @@ public class TestNGAntTask extends Task {
     if (m_delegateCommandSystemProperties) {
       delegateCommandSystemProperties();
     }
+    addTaskToClasspath();
     if (!forkJvm) {
       // The launcher has a method for each of these types.
       actOnResult(
@@ -545,7 +547,6 @@ public class TestNGAntTask extends Task {
       return;
     }
 
-    addTaskToClasspath();
     // Another main class only knows the file of the arguments, in the default charset.
     boolean ownLauncher = TestNGLauncher.class.getName().equals(m_mainClass);
     printDebugInfo();
@@ -634,15 +635,24 @@ public class TestNGAntTask extends Task {
   }
 
   /**
-   * Runs TestNG in the JVM of Ant, in a class loader of its own. It has the classes of the class
-   * path of the tests, then those of the task and of Ant. So two runs share no state of TestNG.
+   * Creates a class loader with the classes of a class path, then those of Ant and of the JDK. It
+   * does not see the rest of the class path of the task.
+   */
+  private AntClassLoader createTestClassLoader(Path classPath) {
+    AntClassLoader loader = getProject().createClassLoader(new JdkAndAntClassLoader(), classPath);
+    loader.setParentFirst(false);
+    return loader;
+  }
+
+  /**
+   * Runs TestNG in the JVM of Ant, in a class loader of its own. So two runs share no state of
+   * TestNG, and TestNG cannot come from the class path of the task.
    */
   private <T> int runInThisJvm(Class<T> type, T configuration) {
-    addTaskToClasspath();
-    AntClassLoader loader =
-        getProject()
-            .createClassLoader(getClass().getClassLoader(), getJavaCommand().getClasspath());
-    loader.setParentFirst(false);
+    AntClassLoader loader = createTestClassLoader(getJavaCommand().getClasspath());
+    // As in a new JVM, the options -ea and -da of the JVM of Ant have no effect on the tests.
+    loader.clearAssertionStatus();
+    loader.setDefaultAssertionStatus(m_assertEnabled);
     loader.setThreadContextLoader();
     try {
       return (Integer)
@@ -656,7 +666,10 @@ public class TestNGAntTask extends Task {
       }
       throw new BuildException(e.getCause());
     } catch (ReflectiveOperationException | LinkageError e) {
-      log("Cannot start TestNG. Is it on the class path?", e, Project.MSG_ERR);
+      log(
+          "Cannot start TestNG. Is it on the class path of the tests? The one of the task does not count.",
+          e,
+          Project.MSG_ERR);
       return TestNGLauncher.ABORTED;
     } finally {
       loader.resetThreadContextLoader();
@@ -782,8 +795,7 @@ public class TestNGAntTask extends Task {
     if (getJavaCommand().getClasspath() != null) {
       classPath.append(getJavaCommand().getClasspath());
     }
-    AntClassLoader loader = getProject().createClassLoader(getClass().getClassLoader(), classPath);
-    loader.setParentFirst(false);
+    AntClassLoader loader = createTestClassLoader(classPath);
     try {
       ClassNames names = new ClassNames(classPath.list(), loader);
       return files.stream()

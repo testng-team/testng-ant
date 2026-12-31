@@ -198,6 +198,16 @@ public class AntOptionsTest extends AntBuildTest {
         .hasMessageContaining("src.a.b.Same, a.b.Same");
   }
 
+  @Test(dataProvider = "forks", description = "testng-ant#44")
+  public void ignoresTheClassesOfTheTaskToNameAFile(String fork) {
+    build.setProperty("fork", fork);
+    // The run halts without tests.
+    build.run("class-of-the-task");
+    assertThat(build.directory().resolve("testng-results.xml"))
+        .content()
+        .contains("competing.org.testng.ant.samples.OutcomesSample");
+  }
+
   @Test
   public void acceptsAUnion() {
     build.run("union");
@@ -272,6 +282,25 @@ public class AntOptionsTest extends AntBuildTest {
   @DataProvider
   public Object[][] forks() {
     return new Object[][] {{"true"}, {"false"}};
+  }
+
+  // Surefire enables the assertions in this JVM. src/it/build.xml runs Ant without them.
+  @Test(dataProvider = "forks", description = "testng-ant#43")
+  public void checksTheAssertionsOfJava(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("assert", "true");
+    assertThatThrownBy(() -> build.run("java-assertion"))
+        .isInstanceOf(BuildException.class)
+        .hasMessage("The tests failed.");
+    assertThat(build.results()).containsExactly("JavaAssertionSample.asserts failed");
+  }
+
+  @Test(dataProvider = "forks", description = "testng-ant#43")
+  public void ignoresTheAssertionsOfJava(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("assert", "false");
+    build.run("java-assertion");
+    assertThat(build.results()).containsExactly("JavaAssertionSample.asserts passed");
   }
 
   @Test(dataProvider = "forks")

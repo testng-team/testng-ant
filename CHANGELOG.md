@@ -24,6 +24,7 @@ Next release: 2.0.0. One jar now works with TestNG 4.4.7 to 7.13, on Ant 1.10.0 
 - **Breaking:** The build fails if a file of `<classfileset>` can be the one of several classes. Before, the task took the first class that it found, which could be the wrong one ([#31](https://github.com/testng-team/testng-ant/pull/31)).
 - **Breaking:** The task needs Ant 1.10.0 or higher. Ant 1.9 and older are at their end of life.
 - **Breaking:** `forkJvm="false"` needs TestNG 7.13 or higher, because older versions can stop the JVM of Ant.
+- **Breaking:** With `forkJvm="false"`, TestNG, the tests and their dependencies come from the class path of the tests. Before, a missing class could also come from the class path of the task or from the libraries of Ant, so the tests could run with another TestNG ([#44](https://github.com/testng-team/testng-ant/issues/44)).
 - **Breaking:** `skipFailedInvocationCounts="false"` replaces the value of the suite files with TestNG 7.13 or higher. Before, `false` had no effect ([#32](https://github.com/testng-team/testng-ant/pull/32)).
 - **Breaking:** The default names of the suite and of the test are `Ant-suite` and `Ant-test`, and not `Ant suite` and `Ant test`. The paths of some reports have these names. With the old ones, the task fails with TestNG 7.13 ([#16](https://github.com/testng-team/testng-ant/pull/16), by Ryan Schmitt).
 - **Breaking:** The JVM of the tests starts `org.testng.ant.internal.TestNGLauncher`, and not `org.testng.TestNG`. With TestNG 8, a subclass of the task that adds an option to `createArguments()` gets an error if the task does not have this option.
@@ -35,6 +36,7 @@ Next release: 2.0.0. One jar now works with TestNG 4.4.7 to 7.13, on Ant 1.10.0 
 - The path of the test classes can contain a comma ([#12](https://github.com/testng-team/testng-ant/issues/12)). The task finds the name of each class from the class path and the directory of the `<fileset>`, and fails if a file can be the one of several classes.
 - Several `methodSelectors` reach TestNG. Before, it ignored them.
 - The values can contain any character, whatever the default charset is ([#25](https://github.com/testng-team/testng-ant/issues/25)).
+- `enableAssert`, which is `true` by default, also works with `forkJvm="false"`. Before, a test with a false Java `assert` could pass there ([#43](https://github.com/testng-team/testng-ant/issues/43)).
 - `forkJvm="false"` without `verbose` no longer fails with a `NullPointerException` on a line of the `VerboseReporter` ([#26](https://github.com/testng-team/testng-ant/issues/26)).
 - A `<reporter>` without `classname`, or with a property that has no name or no value, fails with a clear message ([#34](https://github.com/testng-team/testng-ant/pull/34)). Before, TestNG got the text `null`. An empty value stays accepted: TestNG does not set the property.
 - A TestNG with neither the setters of 7.13 nor the command line of the older versions stops with a clear message, and not with a `StackOverflowError` ([#42](https://github.com/testng-team/testng-ant/issues/42)).

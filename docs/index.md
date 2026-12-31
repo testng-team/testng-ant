@@ -140,6 +140,16 @@ See also [When the build fails](#when-the-build-fails).
 | `delegateCommandSystemProperties` | If `true`, pass the properties of the command line of Ant (`-Dname=value`) as system properties. | `false` |
 | `suiteRunnerClass` | The main class of the JVM. | The launcher of this task |
 
+#### In the JVM of Ant
+
+With `forkJvm="false"`, the tests have their own class loader, but not their own process:
+
+* TestNG, the tests and their dependencies come from the class path of the tests. The task does not look for a missing class in the rest of its own class path, or in the libraries of Ant. If TestNG is missing, the task reports a failure.
+* Two things add to the class path of the tests, also in a forked JVM: `testng-ant.jar`, with the jar of your [subclass of the task](#extend-the-task) if you have one, and the class path of Ant if you set its property [`build.sysclasspath`](https://ant.apache.org/manual/sysclasspath.html). If they have TestNG or other libraries, the tests can use them.
+* The tests still see the classes of the JDK, and those of Ant itself (`org.apache.tools`).
+* `enableAssert` applies to all the classes that this class loader loads: TestNG, the tests and their dependencies. The classes of the JDK and of Ant keep the settings of the JVM of Ant.
+* The tests share the rest with Ant and with the other tasks: for example the system properties, the default locale, the threads and the static fields of the JDK.
+
 ## When the build fails
 
 By default, a failed test does not fail the build. Set `haltonfailure`, or test the property that `failureProperty` names.
