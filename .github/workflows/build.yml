@@ -28,10 +28,20 @@ jobs:
           cache: maven
 
       - name: 'Build and test'
-        run: ./mvnw clean test
+        run: ./mvnw clean verify
 
       - name: 'Test the check of Maven Central'
         run: .github/central-check-test.sh
+
+      - name: 'Keep the logs of a failure'
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-build
+          path: |
+            target/*-reports
+            target/ant-logs
+            target/it/**/log.txt
 
   # The tests of the jar that is compiled against TestNG 7, with TestNG 8 on the class path.
   testng-8:
@@ -47,23 +57,90 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: 'Compile against TestNG 7'
-        run: ./mvnw clean test-compile
+      - name: 'Build with TestNG 7'
+        run: ./mvnw clean package -DskipTests
 
-      # TestNG 8 has its command line in other artifacts, and the task must not need them.
-      - name: 'Check that TestNG 8 comes without a command line'
-        run: |
-          ./mvnw -q dependency:build-classpath -DincludeScope=test -Dtestng.version=8.0.0-beta2 \
-            -Dmdep.outputFile=target/testng-8.classpath
-          tr ':' '\n' < target/testng-8.classpath
-          grep -q '/testng-8\.0\.0-beta2\.jar' target/testng-8.classpath
-          if grep -qiE 'testng-cli|jcommander' target/testng-8.classpath; then
-            echo '::error::The class path of TestNG 8 has a command line'
-            exit 1
-          fi
+      # PackagedTaskIT also checks that TestNG 8 comes without a command line.
+      - name: 'Test with TestNG 8'
+        run: ./mvnw surefire:test failsafe:integration-test failsafe:verify -Dtestng.version=8.0.0-beta2
+
+      - name: 'Keep the logs of a failure'
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-testng-8
+          path: |
+            target/*-reports
+            target/ant-logs
+            target/it/**/log.txt
+
+  # The same tests on Windows, where the paths, the class path and the default charset are different.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: 'Check out repository'
+        uses: actions/checkout@v7
+
+      - name: 'Set up Java'
+        uses: actions/setup-java@v5
+        with:
+          # The last one is the default.
+          java-version: |
+            21
+            11
+          distribution: 'temurin'
+          cache: maven
+
+      - name: 'Build and test with TestNG 7'
+        run: .\mvnw.cmd clean verify
 
       - name: 'Test with TestNG 8'
-        run: ./mvnw surefire:test -Dtestng.version=8.0.0-beta2
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_21_X64
+          .\mvnw.cmd surefire:test failsafe:integration-test failsafe:verify '-Dtestng.version=8.0.0-beta2'
+
+      - name: 'Keep the logs of a failure'
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-windows
+          path: |
+            target/*-reports
+            target/ant-logs
+            target/it/**/log.txt
+
+  # The jar with the oldest Ant that it supports, and with the last one. See the README.
+  ant-versions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 'Check out repository'
+        uses: actions/checkout@v7
+
+      - name: 'Set up Java'
+        uses: actions/setup-java@v5
+        with:
+          java-version: 11
+          distribution: 'temurin'
+          cache: maven
+
+      - name: 'Build'
+        run: ./mvnw clean package -DskipTests
+
+      - name: 'Test with Ant 1.8.0'
+        run: ./mvnw failsafe:integration-test failsafe:verify -Dant.version=1.8.0
+
+      - name: 'Test with Ant 1.10.18'
+        run: ./mvnw failsafe:integration-test failsafe:verify -Dant.version=1.10.18
+
+      - name: 'Keep the logs of a failure'
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-ant-versions
+          path: |
+            target/*-reports
+            target/ant-logs
+            target/it/**/log.txt
 
   # The task with each version of TestNG, on the last LTS at the date of its release. See src/it/versions.txt.
   testng-versions:
@@ -104,3 +181,13 @@ jobs:
       - name: 'Check that run.sh finds the failures'
         if: matrix.java == 8
         run: src/it/run-test.sh
+
+      - name: 'Keep the logs of a failure'
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-testng-versions-${{ matrix.java }}
+          path: |
+            target/*-reports
+            target/ant-logs
+            target/it/**/log.txt
