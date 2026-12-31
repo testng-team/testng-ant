@@ -225,11 +225,14 @@ public class AntOptionsTest extends AntBuildTest {
   @Test
   public void keepsTheArgumentsInAnotherCharset() throws IOException {
     build.run("another-charset");
-    assertThat(build.results()).containsExactly("AccentsSample.runs passed");
     // With dumpCommand, the file stays.
     Path file = dumpedFile();
-    assertThat(Files.readAllLines(file)).contains("groups=accentué 日本");
-    Files.delete(file);
+    try {
+      assertThat(build.results()).containsExactly("AccentsSample.runs passed");
+      assertThat(Files.readAllLines(file)).contains("groups=accentué 日本");
+    } finally {
+      Files.delete(file);
+    }
   }
 
   @Test(description = "testng-ant#45")
@@ -238,12 +241,15 @@ public class AntOptionsTest extends AntBuildTest {
       throw new SkipException("This system has no POSIX permissions");
     }
     build.run("private-files");
-    assertThat(build.results()).containsExactly("PermissionsSample.prints passed");
-    assertThat(build.log()).contains("status file: rw-------");
     Path file = dumpedFile();
-    assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
-        .isEqualTo("rw-------");
-    Files.delete(file);
+    try {
+      assertThat(build.results()).containsExactly("PermissionsSample.prints passed");
+      assertThat(build.log()).contains("status file: rw-------");
+      assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+          .isEqualTo("rw-------");
+    } finally {
+      Files.delete(file);
+    }
   }
 
   private Path dumpedFile() {
