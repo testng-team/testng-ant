@@ -20,6 +20,15 @@ final class TestNGConfigurer {
 
   private TestNGConfigurer() {}
 
+  static TestNG run(RunConfiguration configuration, RunProgress progress) {
+    TestNG testng = new TestNG();
+    // The first one: an exception of another listener must not hide the start of a suite.
+    testng.addListener(new CompletionReporter(progress));
+    configure(testng, configuration);
+    testng.run();
+    return testng;
+  }
+
   static void configure(TestNG testng, RunConfiguration configuration) {
     // Null too: it keeps the value of each suite file. The default of TestNG is false, which
     // replaces it.
