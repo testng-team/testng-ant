@@ -1,66 +1,107 @@
 # TestNG Ant Task
 
-You define the TestNG ant task as follows:
+This task runs TestNG tests from an Ant build. It needs Ant 1.8.0, Java 8 and TestNG 4.4.7, or higher versions. The [README](https://github.com/testng-team/testng-ant#supported-versions) has the limits of the older versions of TestNG, and the [changelog](https://github.com/testng-team/testng-ant/blob/main/CHANGELOG.md) has the changes of each release.
+
+This page is for `testng-ant` 2.0.0. If you use 1.0.0, read [Move from 1.0.0](#move-from-100).
+
+## Install the task
+
+Download `testng-ant.jar` from [Maven Central](https://central.sonatype.com/artifact/org.testng/testng-ant), where its coordinates are `org.testng:testng-ant`. Then define the task:
 
 ``` xml
 <taskdef resource="testngtasks" classpath="lib/testng-ant.jar"/>
 ```
 
-The class path of the task needs only `testng-ant.jar`. Put `testng.jar` and its dependencies on the class path of the tests, with the attribute `classpathref` or the nested element `<classpath>`. TestNG 4.4.7 or higher works.
+The class path of the task needs only `testng-ant.jar`. Put `testng.jar` and its dependencies on the class path of the tests, with the attribute `classpathref` or the nested element `<classpath>`.
 
 If you keep `testng.jar` on the class path of the task, put `testng-ant.jar` before it: up to 7.9.0, `testng.jar` has its own older version of the task.
 
-`testng-ant` 1.0.0 does not have the `testngtasks` resource, and its class path needs TestNG 7.10.2 or higher. With that version, name the class:
+The [sample](sample.md) is a complete build.
 
-``` xml
-<path id="testng.classpath">
-    <fileset dir="lib" includes="*.jar"/>
-</path>
-<taskdef name="testng" classname="org.testng.TestNGAntTask" classpathref="testng.classpath"/>
-```
+### Move from 1.0.0
 
-This task runs TestNG tests, by default in a forked JVM. It accepts the following attributes:
+* You can use `<taskdef resource="testngtasks"/>`. 1.0.0 does not have this resource, and needs `classname="org.testng.TestNGAntTask"`, with TestNG 7.10.2 or higher on the class path of the task.
+* The build fails if TestNG stops before the end of the tests: see [When the build fails](#when-the-build-fails).
+* `forkJvm="false"` needs TestNG 7.13 or higher.
+* The default names are `Ant-suite` and `Ant-test`, without a space. The paths of some reports have these names.
 
-| Attribute                         | Description                                                                                                                                                                                                                                                                                                                              | Required                                                |
-|-----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
-| `classfilesetref`                 | A reference to a [ResourceCollection](https://ant.apache.org/manual/Types/resources.html#collection) containing the test classes to be run. Only File based [ResourceCollections](https://ant.apache.org/manual/Types/resources.html#collection) are supported (ie. [FileSet](https://ant.apache.org/manual/Types/fileset.html)).        |                                                         |
-| `classpath`                       | A PATH-like structure for the tests to be run.                                                                                                                                                                                                                                                                                           |                                                         |
-| `classpathref`                    | A reference to a PATH-like structure for the tests to be run.                                                                                                                                                                                                                                                                            |                                                         |
-| `configFailurePolicy`             | Whether TestNG should continue to execute the remaining tests in the suite or skip them if an `@Before*` method fails.                                                                                                                                                                                                                   | No. Defaults to `skip`                                  |
-| `dataProviderThreadCount`         | The number of threads to use for data providers for this run. Ignored unless the parallel mode is also specified.                                                                                                                                                                                                                        | 1                                                       |
-| `delegateCommandSystemProperties` | Pass the command line properties as system properties.                                                                                                                                                                                                                                                                                   | No. Defaults to `false`                                 |
-| `dumpCommand`                     | Print the TestNG launcher command.                                                                                                                                                                                                                                                                                                       | No. Defaults to `false`                                 |
-| `failureProperty`                 | The name of a property to set in the event of a failure. It is used only if the `haltonfailure` is not set.                                                                                                                                                                                                                              | No.                                                     |
-| `haltonfailure`                   | Stop the build process if a failure has occurred during the test run.                                                                                                                                                                                                                                                                    | No. Defaults to `false`                                 |
-| `haltonskipped`                   | Stop the build process if there is at least on skipped test.                                                                                                                                                                                                                                                                             | No. Defaults to `false`                                 |
-| `forkJvm`                         | Run the tests in a forked JVM. If `false`, they run in the JVM of Ant, and the task ignores the options of the forked JVM, such as `jvm`, `jvmarg`, `timeOut` and `suiteRunnerClass`. This JVM must have the Java version that TestNG needs. Needs TestNG 7.13 or higher.                                                                                                                                                    | No. Defaults to `true`                                  |
-| `groups`                          | The list of groups to run, separated by spaces or commas.                                                                                                                                                                                                                                                                                |                                                         |
-| `excludedgroups`                  | The list of groups to exclude, separated by spaces or commas                                                                                                                                                                                                                                                                             |                                                         |
-| `jvm`                             | The JVM to use, which will be run by `Runtime.exec()`                                                                                                                                                                                                                                                                                    | java                                                    |
-| `listeners`                       |                                                                                                                                                                                                                                                                                                                                          | No.                                                     |
-| `methods`                         | A comma separated list of fully qualified class name and method. For e.g., `com.example.Foo.f1,com.example.Bar.f2`.                                                                                                                                                                                                                      | No.                                                     |
-| `mode`                            | Either "testng", "junit" or "mixed". Whether TestNG should run only TestNG tests, JUnit tests or both.                                                                                                                                                                                                                                   | No. Defaults to `testng`.                               |
-| `outputdir`                       | Directory for reports output.                                                                                                                                                                                                                                                                                                            | No. Defaults to `test-output`.                          |
-| `skippedProperty`                 | The name of a property to set in the event of a skipped test. It is used only if the haltonskipped is not set.                                                                                                                                                                                                                           | No.                                                     |
-| `suiteRunnerClass`                | The main class of the forked JVM. Ignored if `forkJvm` is `false`.                                                                                                                                                                                                                                                                       | No. Defaults to the launcher of this task               |
-| `suiteThreadPoolSize`             | The size of a thread pool to run suites.                                                                                                                                                                                                                                                                                                 | No. Defaults to 1.                                      |
-| `parallel`                        | The parallel mode to use for running the tests - either methods or tests                                                                                                                                                                                                                                                                 | No - if not present, parallel mode will not be selected |
-| `suitename`                       | Sets the default name of the test suite, if one is not specified in a suite xml file or in the source code                                                                                                                                                                                                                               | No. Defaults to "Ant suite"                             |
-| `testJar`                         | Path to a jar containing tests and a suite definition.                                                                                                                                                                                                                                                                                   |                                                         |
-| `testname`                        | Sets the default name of the test, if one is not specified in a suite xml file or in the source code                                                                                                                                                                                                                                     | No. defaults to "Ant test"                              |
-| `testnames`                       | A comma separated list of test names, as defined in the \<test\> tag. Only these tests will be run.                                                                                                                                                                                                                                      | No. defaults to "Ant test"                              |
-| `threadCount`                     | The number of threads to use for this run. Ignored unless the parallel mode is also specified.                                                                                                                                                                                                                                           | 1                                                       |
-| `timeOut`                         | The maximum time out in milliseconds that all the tests should run under.                                                                                                                                                                                                                                                                |                                                         |
-| `useDefaultListeners`             | Whether the default listeners and reporters should be used.                                                                                                                                                                                                                                                                              | Defaults to true.                                       |
-| `workingDir`                      | The directory where the ant task should change to before running TestNG.                                                                                                                                                                                                                                                                 |                                                         |
-| `xmlfilesetref`                   | A reference to a [ResourceCollection](https://ant.apache.org/manual/Types/resources.html#collection) containing the suite definitions to be run. Only File based [ResourceCollections](https://ant.apache.org/manual/Types/resources.html#collection) are supported (i.e., [FileSet](https://ant.apache.org/manual/Types/fileset.html)). |                                                         |
-| `xmlPathInJar`                    | The path of the XML file inside the jar file, only applicable if testJar was specified                                                                                                                                                                                                                                                   | testng.xml                                              |
+## Attributes
 
-> [!TIP]
-> One of attributes `classpath`, `classpathref` or nested `<classpath>` must be used for providing the tests classpath.
+This task runs TestNG tests, by default in a forked JVM. The names of the attributes are not case-sensitive.
 
-> [!TIP]
-> One of the attributes `xmlfilesetref`, `classfilesetref` or nested `<xmlfileset>`, respectively `<classfileset>` must be used for providing the tests.
+### Which tests to run
+
+Give the tests with one of `classfilesetref`, `xmlfilesetref`, `methods` or `testJar`, or with a nested element: `<classfileset>`, `<xmlfileset>` or a [resource collection](#other-resource-collections). Give their class path with `classpath`, `classpathref` or a nested `<classpath>`.
+
+| Attribute | Description | Default |
+| --- | --- | --- |
+| `classpath` | A PATH-like structure with the tests, TestNG and its dependencies. | |
+| `classpathref` | A reference to such a PATH-like structure. | |
+| `classfilesetref` | A reference to a [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files with the test classes, such as a [FileSet](https://ant.apache.org/manual/Types/fileset.html). | |
+| `xmlfilesetref` | A reference to a [resource collection](https://ant.apache.org/manual/Types/resources.html#collection) of files with the suite files (`testng.xml`). | |
+| `methods` | The methods to run, separated by commas. For example, `com.example.Foo.f1,com.example.Bar.f2`. | |
+| `testJar` | The path of a jar with the tests and a suite file. | |
+| `xmlPathInJar` | The path of the suite file in `testJar`. | `testng.xml` |
+| `groups` | The groups to run, separated by commas. Needs test classes or suite files. | All |
+| `excludedGroups` | The groups to exclude, separated by commas. | None |
+| `testnames` | The names of the `<test>` tags to run, separated by commas. | All |
+| `ignoreMissedTestNames` | If `true`, a name in `testnames` that no suite file has is not an error. | `false` |
+| `methodSelectors` | The method selectors, separated by commas, each with its priority. For example, `com.example.MySelector:1`. | |
+
+### How TestNG runs them
+
+| Attribute | Description | Default |
+| --- | --- | --- |
+| `suitename` | The name of the suite, if no suite file gives one. | `Ant-suite` |
+| `testname` | The name of the test, if no suite file gives one. | `Ant-test` |
+| `parallel` | What to run in parallel: `methods`, `tests`, `classes`, `instances` or `none`. | |
+| `threadCount` | The number of threads for `parallel`. | 5 |
+| `dataProviderThreadCount` | The number of threads for the data providers with `parallel = true`. | 10 |
+| `suiteThreadPoolSize` | The number of suites to run at the same time. | 1 |
+| `configFailurePolicy` | After the failure of a configuration method, `skip` the tests that need it, or `continue`. | `skip` |
+| `skipFailedInvocationCounts` | If `true`, skip the next invocations of a method with an `invocationCount` after a failure. | `false` |
+| `randomizeSuites` | If `true`, ask TestNG to run the suites in a random order. TestNG 7.13.0 and 8.0.0-beta2 still run them in the given order. | `false` |
+| `objectFactory` | The class that creates the instances of the tests, an `ITestObjectFactory`. | |
+| `testRunnerFactory` | The class that creates the test runners, an `ITestRunnerFactory`. | |
+
+### Reports and log
+
+| Attribute | Description | Default |
+| --- | --- | --- |
+| `outputdir` | The directory of the reports. | `test-output` |
+| `useDefaultListeners` | If `false`, do not write the default reports. | `true` |
+| `listeners` | The classes of the listeners and reporters, separated by commas or spaces. | |
+| `reporter` | The class of one more listener. To set its properties, use the [nested element](#reporter). | |
+| `verbose` | The level of the log of TestNG. From 5, the log of Ant also has the lines of its `VerboseReporter`. | |
+| `dumpCommand` | If `true`, keep the temporary file with the configuration of the run. `ant -verbose` shows its path. | `false` |
+| `dumpEnv` | If `true`, print the environment variables that the task sets. | `false` |
+| `dumpSys` | If `true`, print the system properties of Ant. | `false` |
+
+### The result
+
+See also [When the build fails](#when-the-build-fails).
+
+| Attribute | Description | Default |
+| --- | --- | --- |
+| `haltonfailure` | If `true`, a failed test fails the build. | `false` |
+| `failureProperty` | The property to set to `true` after a failure, if `haltonfailure` is `false`. | |
+| `haltonskipped` | If `true`, a skipped test fails the build. | `false` |
+| `skippedProperty` | The property to set to `true` after a skipped test, if `haltonskipped` is `false`. | |
+| `haltonFSP` | If `true`, a failure within the `successPercentage` of its method fails the build. | `false` |
+| `FSPProperty` | The property to set to `true` after such a failure, if `haltonFSP` is `false`. | |
+| `onHaltTarget` | A target to run just before the task fails the build. It can read the properties `testng.outputdir` and `testng.returncode`. | |
+
+### The JVM of the tests
+
+| Attribute | Description | Default |
+| --- | --- | --- |
+| `forkJvm` | If `false`, run the tests in the JVM of Ant, which must have the Java version that TestNG needs. Needs TestNG 7.13 or higher. The task then ignores the options of the forked JVM, such as `jvm`, `jvmarg`, `timeOut` and `suiteRunnerClass`. | `true` |
+| `jvm` | The command that starts the JVM. | `java` |
+| `workingDir` | The directory where the JVM starts. | |
+| `timeOut` | The maximum duration of the run, in milliseconds. | None |
+| `enableAssert` | If `true`, enable the `assert` keyword of Java. | `true` |
+| `delegateCommandSystemProperties` | If `true`, pass the properties of the command line of Ant (`-Dname=value`) as system properties. | `false` |
+| `suiteRunnerClass` | The main class of the JVM. | The launcher of this task |
 
 ## When the build fails
 
@@ -79,14 +120,7 @@ With another `suiteRunnerClass`, the task knows only the exit status of the JVM.
 
 ## TestNG modes
 
-The TestNG mode gets applied when tests are passed to TestNG using classfilesetref, methods or nested \<classfileset\> and tells TestNG what kind of tests it should look for and run:
-
-- `testng`: find and run TestNG tests.
-- `junit`: find and run JUnit tests.
-- `mixed`: run both TestNG and JUnit tests.
-
-> [!NOTE]
-> `junit` and `mixed` modes require the JUnit jar file on the classpath.
+The task ignores the attributes `mode` and `junit`, and only keeps them for old build files. TestNG does not run JUnit tests since 7.10.0. To run them with TestNG tests, use the [TestNG engine for the JUnit Platform](https://github.com/junit-team/testng-engine).
 
 ## Nested Elements
 
@@ -96,7 +130,7 @@ The `<testng>` task supports a nested \<classpath\> element that represents a PA
 
 ### bootclasspath
 
-The location of bootstrap class files can be specified using this PATH-like structure - will be ignored if fork is not set.
+The location of bootstrap class files can be specified using this PATH-like structure - ignored if `forkJvm` is `false`. Only Java 8 has this option.
 
 ### xmlfileset
 
@@ -123,7 +157,7 @@ Additional parameters may be passed to the new VM via nested \<jvmarg\> elements
 
 ``` xml
 <testng>
-    <jvmarg value="-Djava.compiler=NONE" />
+    <jvmarg value="-Xmx512m" />
     <!-- ... -->
 </testng>
 ```
@@ -180,7 +214,7 @@ An inner `<reporter>` element is an alternative way to inject a custom report li
 ```
 
 ``` java
-public class MyReporter {
+public class MyReporter implements IReporter {
 
   public String getMethodFilter() { /* code */ }
   public void setMethodFilter(String methodFilter) { /* code */ }
@@ -211,7 +245,7 @@ It is possible to specify environment variables to pass to the TestNG forked vir
 **Suite xml**
 
 ``` xml
-<testng classpathref="run.cp"  outputDir="${testng.report.dir}"  sourcedir="${test.src.dir}"  haltOnfailure="true">
+<testng classpathref="run.cp" outputDir="${testng.report.dir}" haltOnFailure="true">
    <xmlfileset dir="${test14.dir}" includes="testng.xml"/>
 </testng>
 ```
