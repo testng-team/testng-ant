@@ -8,13 +8,18 @@ on:
         required: false
         default: ''
       nextVersion:
-        description: 'Next development version (e.g. 1.0.1-SNAPSHOT). Defaults to the release patch + 1, with -SNAPSHOT.'
+        description: 'Next development version (e.g. 1.0.1-SNAPSHOT). Defaults to the next minor on main, and to the next patch on an N.M.x branch.'
         required: false
         default: ''
       resumeTag:
         description: 'Recovery only: the tag (e.g. v1.0.1) of a release that stopped after its push. Does only what is missing: the deploy, the next development version, the GitHub release. releaseVersion is ignored.'
         required: false
         default: ''
+      nothingInPortal:
+        description: 'Recovery only: I looked at the deployments in the Central Portal, and none of this version is in progress or published. Needed to deploy again.'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -24,7 +29,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # All the tests of the CI, on the commit to release. A tag to resume had them before its push.
+  tests:
+    if: github.event.inputs.resumeTag == ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+
   release:
+    needs: tests
+    if: ${{ !cancelled() && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && github.event.inputs.resumeTag != '')) }}
     runs-on: ubuntu-latest
     env:
       RESUME_TAG: ${{ github.event.inputs.resumeTag }}
@@ -45,6 +59,22 @@ jobs:
           # prefers a branch over a tag of the same name.
           ref: ${{ github.event.inputs.resumeTag != '' && format('refs/tags/{0}', github.event.inputs.resumeTag) || github.ref }}
           fetch-depth: 0
+
+      # Before anything else: a tag of another branch must not reach Maven Central.
+      - name: Check the source against the branch
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" != branch ]; then
+            echo "::error::Run this workflow from a branch, not from $GITHUB_REF"; exit 1
+          fi
+          git fetch origin "refs/heads/${GITHUB_REF_NAME}"
+          if [ -n "$RESUME_TAG" ]; then
+            if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+              echo "::error::Branch ${GITHUB_REF_NAME} does not contain ${RESUME_TAG}"; exit 1
+            fi
+          elif [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "::error::Branch ${GITHUB_REF_NAME} moved during the tests. Run the workflow again."; exit 1
+          fi
 
       - name: Setup Java and Maven
         uses: actions/setup-java@v6
@@ -70,7 +100,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          CURRENT="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
+          CURRENT="$(./mvnw -q org.apache.maven.plugins:maven-help-plugin:3.5.1:evaluate -Dexpression=project.version -DforceStdout)"
           echo "Current project version: $CURRENT"
 
           if [ -n "$RESUME_TAG" ]; then
@@ -160,34 +190,40 @@ jobs:
             fi
           done
 
-      # A resumed release deploys only if Maven Central does not hold the version yet: the run
-      # that stopped may have published it, and Central never accepts a version twice. Central
-      # serves a version on repo1 some time after it is published: wait for that before resuming
-      # a run whose deploy step succeeded or timed out, or the deploy is tried again and rejected.
+      # Maven Central never accepts a version twice, and nobody can remove one. So this step stops
+      # the run when the answer of Central is not clear. The script is the one of the branch: a tag
+      # to resume can have an older one.
       - name: Check whether Maven Central already holds the release
         id: central
         env:
           RELEASE: ${{ steps.versions.outputs.release }}
+          NOTHING_IN_PORTAL: ${{ github.event.inputs.nothingInPortal }}
         run: |
           set -euo pipefail
-          PUBLISHED=false
-          POM="https://repo1.maven.org/maven2/org/testng/testng-ant/${RELEASE}/testng-ant-${RELEASE}.pom"
-          if [ -n "$RESUME_TAG" ] && curl -fsI -o /dev/null "$POM"; then
-            PUBLISHED=true
+          git show "${GITHUB_SHA}:.github/central-check.sh" > "$RUNNER_TEMP/central-check.sh"
+          STATE="$(bash "$RUNNER_TEMP/central-check.sh" "$RELEASE")"
+          echo "Maven Central and ${RELEASE}: $STATE"
+          if [ -z "$RESUME_TAG" ] && [ "$STATE" != absent ]; then
+            echo "::error::Maven Central already has ${RELEASE}"; exit 1
           fi
-          echo "Maven Central holds ${RELEASE}: $PUBLISHED"
-          echo "published=$PUBLISHED" >> "$GITHUB_OUTPUT"
+          # Central shows a version some time after its deployment, so an absent version can still be
+          # in progress. Only a person can tell, in the Central Portal.
+          if [ -n "$RESUME_TAG" ] && [ "$STATE" = absent ] && [ "$NOTHING_IN_PORTAL" != true ]; then
+            echo "::error::Maven Central does not have ${RELEASE} yet. Look at https://central.sonatype.com/publishing/deployments: if a deployment is in progress, wait for its end. If there is none, or if it failed, run again with nothingInPortal."
+            exit 1
+          fi
+          echo "state=$STATE" >> "$GITHUB_OUTPUT"
 
       - name: Set release version
         if: env.RESUME_TAG == ''
         env:
           RELEASE: ${{ steps.versions.outputs.release }}
-        run: ./mvnw -q versions:set -DnewVersion="$RELEASE" -DgenerateBackupPoms=false
+        run: ./mvnw -q org.codehaus.mojo:versions-maven-plugin:2.18.0:set -DnewVersion="$RELEASE" -DgenerateBackupPoms=false
 
       # With the deploy profile, so that what only the deploy builds (javadoc, sources, the
       # signatures) fails here, before the push, and not after it on a tag that cannot be deployed.
       - name: Build, sign and verify
-        if: steps.central.outputs.published != 'true'
+        if: steps.central.outputs.state == 'absent'
         run: ./mvnw --no-transfer-progress clean verify -Pdeploy
         env:
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
@@ -206,7 +242,7 @@ jobs:
           git push --atomic origin "HEAD:${GITHUB_REF_NAME}" "v${RELEASE}"
 
       - name: Deploy release to Maven Central
-        if: steps.central.outputs.published != 'true'
+        if: steps.central.outputs.state == 'absent'
         run: ./mvnw --no-transfer-progress deploy -Pdeploy
         env:
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
@@ -264,11 +300,11 @@ jobs:
           if ! git merge-base --is-ancestor "v${RELEASE}" HEAD; then
             echo "::error::Branch ${GITHUB_REF_NAME} does not contain v${RELEASE}"; exit 1
           fi
-          ON_BRANCH="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
+          ON_BRANCH="$(./mvnw -q org.apache.maven.plugins:maven-help-plugin:3.5.1:evaluate -Dexpression=project.version -DforceStdout)"
           if [ "$ON_BRANCH" != "$RELEASE" ]; then
             echo "Branch ${GITHUB_REF_NAME} has already moved on to ${ON_BRANCH}"
             exit 0
           fi
-          ./mvnw -q versions:set -DnewVersion="$NEXT" -DgenerateBackupPoms=false
+          ./mvnw -q org.codehaus.mojo:versions-maven-plugin:2.18.0:set -DnewVersion="$NEXT" -DgenerateBackupPoms=false
           git commit -am "chore: prepare next development iteration ${NEXT}"
           git push origin "HEAD:${GITHUB_REF_NAME}"

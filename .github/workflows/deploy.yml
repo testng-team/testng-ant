@@ -26,7 +26,7 @@ jobs:
           gpg-passphrase: GPG_PASSPHRASE
       - name: Resolve project version
         id: ver
-        run: echo "version=$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(./mvnw -q org.apache.maven.plugins:maven-help-plugin:3.5.1:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_OUTPUT"
       - name: Deploy snapshot to Maven Central
         if: ${{ endsWith(steps.ver.outputs.version, '-SNAPSHOT') }}
         run: ./mvnw --no-transfer-progress clean deploy -Pdeploy
