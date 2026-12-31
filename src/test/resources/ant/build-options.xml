@@ -87,6 +87,11 @@
             <classfileset dir="target/test-classes" includes="**/broken/ExitSample.class"/>
         </stopped>
     </target>
+    <target name="stopped-halt">
+        <stopped>
+            <classfileset dir="target/test-classes" includes="**/broken/HaltSample.class"/>
+        </stopped>
+    </target>
     <target name="stopped-without-testng">
         <testng classpath="target/test-classes" classfilesetref="outcomes" failureproperty="failed"/>
     </target>
