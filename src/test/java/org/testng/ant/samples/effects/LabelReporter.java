@@ -1,13 +1,14 @@
 package org.testng.ant.samples.effects;
 
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.testng.IReporter;
 import org.testng.ISuite;
 import org.testng.xml.XmlSuite;
 
 public class LabelReporter implements IReporter {
 
-  private String label;
+  private @Nullable String label;
   private boolean enabled;
 
   public void setLabel(String label) {

@@ -59,7 +59,9 @@ final class AntBuild {
     return rule.getFullLog() + rule.getOutput() + rule.getError();
   }
 
-  /** The result of each method that ran in the last target, such as {@code Sample.method passed}. */
+  /**
+   * The result of each method that ran in the last target, such as {@code Sample.method passed}.
+   */
   List<String> results() {
     return results(1);
   }
@@ -81,7 +83,9 @@ final class AntBuild {
   /** Two runs of the same method have different directories, so their logs have different names. */
   void saveLog(String name) throws IOException {
     Path logs = Files.createDirectories(Paths.get("target/ant-logs"));
-    Files.write(logs.resolve(name + " " + directory.getFileName() + ".txt"), log().getBytes(StandardCharsets.UTF_8));
+    Files.write(
+        logs.resolve(name + " " + directory.getFileName() + ".txt"),
+        log().getBytes(StandardCharsets.UTF_8));
   }
 
   void delete() throws IOException {

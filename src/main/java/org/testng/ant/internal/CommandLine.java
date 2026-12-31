@@ -8,53 +8,111 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Writes a configuration as arguments of the command line of TestNG, and reads these arguments.
  *
- * <p>Only three cases need this: TestNG 7.12 and older, which do not have all the setters, a subclass
- * of the task with its own {@code createArguments}, and another {@code suiteRunnerClass}. It has only
- * the options of the task, and is not the whole command line of TestNG.
+ * <p>Only three cases need this: TestNG 7.12 and older, which do not have all the setters, a
+ * subclass of the task with its own {@code createArguments}, and another {@code suiteRunnerClass}.
+ * It has only the options of the task, and is not the whole command line of TestNG.
  */
 public final class CommandLine {
 
   private static final List<Option> OPTIONS =
       Collections.unmodifiableList(
           Arrays.asList(
-              flag("-skipfailedinvocationcounts", RunConfiguration::getSkipFailedInvocationCounts, RunConfiguration::setSkipFailedInvocationCounts),
-              number("-log", RunConfiguration::getVerbose, RunConfiguration::setVerbose).withAlias("-verbose"),
+              flag(
+                  "-skipfailedinvocationcounts",
+                  RunConfiguration::getSkipFailedInvocationCounts,
+                  RunConfiguration::setSkipFailedInvocationCounts),
+              number("-log", RunConfiguration::getVerbose, RunConfiguration::setVerbose)
+                  .withAlias("-verbose"),
               new Option(
                   "-usedefaultlisteners",
                   configuration -> single(configuration.getUseDefaultListeners()),
                   (configuration, value) ->
                       configuration.setUseDefaultListeners(Boolean.parseBoolean(value))),
-              text("-d", RunConfiguration::getOutputDirectory, RunConfiguration::setOutputDirectory),
+              text(
+                  "-d", RunConfiguration::getOutputDirectory, RunConfiguration::setOutputDirectory),
               text("-testjar", RunConfiguration::getTestJar, RunConfiguration::setTestJar),
               text("-groups", RunConfiguration::getGroups, RunConfiguration::setGroups),
-              text("-excludegroups", RunConfiguration::getExcludedGroups, RunConfiguration::setExcludedGroups),
-              names("-testclass", RunConfiguration::getClasses, RunConfiguration::setClasses, ",", ","),
-              // TestNG 7 separates the listeners with a semicolon or a comma, the others with a comma.
-              names("-listener", RunConfiguration::getListeners, RunConfiguration::setListeners, ";", "[,;]"),
-              names("-methodselectors", RunConfiguration::getMethodSelectors, RunConfiguration::setMethodSelectors, ",", ","),
-              text("-objectfactory", RunConfiguration::getObjectFactory, RunConfiguration::setObjectFactory),
-              text("-testrunfactory", RunConfiguration::getTestRunnerFactory, RunConfiguration::setTestRunnerFactory),
+              text(
+                  "-excludegroups",
+                  RunConfiguration::getExcludedGroups,
+                  RunConfiguration::setExcludedGroups),
+              names(
+                  "-testclass",
+                  RunConfiguration::getClasses,
+                  RunConfiguration::setClasses,
+                  ",",
+                  ","),
+              // TestNG 7 separates the listeners with a semicolon or a comma, the others with a
+              // comma.
+              names(
+                  "-listener",
+                  RunConfiguration::getListeners,
+                  RunConfiguration::setListeners,
+                  ";",
+                  "[,;]"),
+              names(
+                  "-methodselectors",
+                  RunConfiguration::getMethodSelectors,
+                  RunConfiguration::setMethodSelectors,
+                  ",",
+                  ","),
+              text(
+                  "-objectfactory",
+                  RunConfiguration::getObjectFactory,
+                  RunConfiguration::setObjectFactory),
+              text(
+                  "-testrunfactory",
+                  RunConfiguration::getTestRunnerFactory,
+                  RunConfiguration::setTestRunnerFactory),
               text("-parallel", RunConfiguration::getParallel, RunConfiguration::setParallel),
-              text("-configfailurepolicy", RunConfiguration::getConfigFailurePolicy, RunConfiguration::setConfigFailurePolicy),
-              flag("-randomizesuites", RunConfiguration::getRandomizeSuites, RunConfiguration::setRandomizeSuites),
-              text("-threadcount", RunConfiguration::getThreadCount, RunConfiguration::setThreadCount),
-              text("-dataproviderthreadcount", RunConfiguration::getDataProviderThreadCount, RunConfiguration::setDataProviderThreadCount),
+              text(
+                  "-configfailurepolicy",
+                  RunConfiguration::getConfigFailurePolicy,
+                  RunConfiguration::setConfigFailurePolicy),
+              flag(
+                  "-randomizesuites",
+                  RunConfiguration::getRandomizeSuites,
+                  RunConfiguration::setRandomizeSuites),
+              text(
+                  "-threadcount",
+                  RunConfiguration::getThreadCount,
+                  RunConfiguration::setThreadCount),
+              text(
+                  "-dataproviderthreadcount",
+                  RunConfiguration::getDataProviderThreadCount,
+                  RunConfiguration::setDataProviderThreadCount),
               text("-suitename", RunConfiguration::getSuiteName, RunConfiguration::setSuiteName),
               text("-testname", RunConfiguration::getTestName, RunConfiguration::setTestName),
-              names("-testnames", RunConfiguration::getTestNames, RunConfiguration::setTestNames, ",", ","),
-              flag("-ignoreMissedTestNames", RunConfiguration::getIgnoreMissedTestNames, RunConfiguration::setIgnoreMissedTestNames),
-              names("-methods", RunConfiguration::getMethods, RunConfiguration::setMethods, ",", ","),
+              names(
+                  "-testnames",
+                  RunConfiguration::getTestNames,
+                  RunConfiguration::setTestNames,
+                  ",",
+                  ","),
+              flag(
+                  "-ignoreMissedTestNames",
+                  RunConfiguration::getIgnoreMissedTestNames,
+                  RunConfiguration::setIgnoreMissedTestNames),
+              names(
+                  "-methods", RunConfiguration::getMethods, RunConfiguration::setMethods, ",", ","),
               new Option(
                   "-reporter",
                   RunConfiguration::getReporters,
                   (configuration, value) ->
                       configuration.setReporters(append(configuration.getReporters(), value))),
-              number("-suitethreadpoolsize", RunConfiguration::getSuiteThreadPoolSize, RunConfiguration::setSuiteThreadPoolSize),
-              text("-xmlpathinjar", RunConfiguration::getXmlPathInJar, RunConfiguration::setXmlPathInJar)));
+              number(
+                  "-suitethreadpoolsize",
+                  RunConfiguration::getSuiteThreadPoolSize,
+                  RunConfiguration::setSuiteThreadPoolSize),
+              text(
+                  "-xmlpathinjar",
+                  RunConfiguration::getXmlPathInJar,
+                  RunConfiguration::setXmlPathInJar)));
 
   private CommandLine() {}
 
@@ -113,14 +171,14 @@ public final class CommandLine {
 
   private static Option text(
       String name,
-      Function<RunConfiguration, String> getter,
+      Function<RunConfiguration, @Nullable String> getter,
       BiConsumer<RunConfiguration, String> setter) {
     return new Option(name, configuration -> single(getter.apply(configuration)), setter);
   }
 
   private static Option number(
       String name,
-      Function<RunConfiguration, Integer> getter,
+      Function<RunConfiguration, @Nullable Integer> getter,
       BiConsumer<RunConfiguration, Integer> setter) {
     return new Option(
         name,
@@ -142,14 +200,13 @@ public final class CommandLine {
           List<String> names = getter.apply(configuration);
           return names.isEmpty() ? names : single(String.join(separator, names));
         },
-        (configuration, value) ->
-            setter.accept(configuration, NameList.split(value, separators)));
+        (configuration, value) -> setter.accept(configuration, NameList.split(value, separators)));
   }
 
   /** An option without a value. The command line cannot tell false from an absent attribute. */
   private static Option flag(
       String name,
-      Function<RunConfiguration, Boolean> getter,
+      Function<RunConfiguration, @Nullable Boolean> getter,
       BiConsumer<RunConfiguration, Boolean> setter) {
     return new Option(
         name,
@@ -161,10 +218,8 @@ public final class CommandLine {
         false);
   }
 
-  private static List<String> single(Object value) {
-    return value == null
-        ? Collections.emptyList()
-        : Collections.singletonList(value.toString());
+  private static List<String> single(@Nullable Object value) {
+    return value == null ? Collections.emptyList() : Collections.singletonList(value.toString());
   }
 
   private static List<String> append(List<String> values, String value) {

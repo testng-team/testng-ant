@@ -9,6 +9,7 @@ import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Writes a {@link RunConfiguration} as properties, and reads them. The task and its launcher can be
@@ -18,29 +19,66 @@ public final class RunConfigurationCodec {
 
   private static final List<Property> PROPERTIES =
       Arrays.asList(
-          bool("skipFailedInvocationCounts", RunConfiguration::getSkipFailedInvocationCounts, RunConfiguration::setSkipFailedInvocationCounts),
+          bool(
+              "skipFailedInvocationCounts",
+              RunConfiguration::getSkipFailedInvocationCounts,
+              RunConfiguration::setSkipFailedInvocationCounts),
           integer("verbose", RunConfiguration::getVerbose, RunConfiguration::setVerbose),
-          bool("useDefaultListeners", RunConfiguration::getUseDefaultListeners, RunConfiguration::setUseDefaultListeners),
-          text("outputDirectory", RunConfiguration::getOutputDirectory, RunConfiguration::setOutputDirectory),
+          bool(
+              "useDefaultListeners",
+              RunConfiguration::getUseDefaultListeners,
+              RunConfiguration::setUseDefaultListeners),
+          text(
+              "outputDirectory",
+              RunConfiguration::getOutputDirectory,
+              RunConfiguration::setOutputDirectory),
           text("testJar", RunConfiguration::getTestJar, RunConfiguration::setTestJar),
-          text("xmlPathInJar", RunConfiguration::getXmlPathInJar, RunConfiguration::setXmlPathInJar),
+          text(
+              "xmlPathInJar", RunConfiguration::getXmlPathInJar, RunConfiguration::setXmlPathInJar),
           text("groups", RunConfiguration::getGroups, RunConfiguration::setGroups),
-          text("excludedGroups", RunConfiguration::getExcludedGroups, RunConfiguration::setExcludedGroups),
+          text(
+              "excludedGroups",
+              RunConfiguration::getExcludedGroups,
+              RunConfiguration::setExcludedGroups),
           list("classes", RunConfiguration::getClasses, RunConfiguration::setClasses),
           list("listeners", RunConfiguration::getListeners, RunConfiguration::setListeners),
-          list("methodSelectors", RunConfiguration::getMethodSelectors, RunConfiguration::setMethodSelectors),
-          text("objectFactory", RunConfiguration::getObjectFactory, RunConfiguration::setObjectFactory),
-          text("testRunnerFactory", RunConfiguration::getTestRunnerFactory, RunConfiguration::setTestRunnerFactory),
+          list(
+              "methodSelectors",
+              RunConfiguration::getMethodSelectors,
+              RunConfiguration::setMethodSelectors),
+          text(
+              "objectFactory",
+              RunConfiguration::getObjectFactory,
+              RunConfiguration::setObjectFactory),
+          text(
+              "testRunnerFactory",
+              RunConfiguration::getTestRunnerFactory,
+              RunConfiguration::setTestRunnerFactory),
           text("parallel", RunConfiguration::getParallel, RunConfiguration::setParallel),
-          text("configFailurePolicy", RunConfiguration::getConfigFailurePolicy, RunConfiguration::setConfigFailurePolicy),
-          bool("randomizeSuites", RunConfiguration::getRandomizeSuites, RunConfiguration::setRandomizeSuites),
+          text(
+              "configFailurePolicy",
+              RunConfiguration::getConfigFailurePolicy,
+              RunConfiguration::setConfigFailurePolicy),
+          bool(
+              "randomizeSuites",
+              RunConfiguration::getRandomizeSuites,
+              RunConfiguration::setRandomizeSuites),
           text("threadCount", RunConfiguration::getThreadCount, RunConfiguration::setThreadCount),
-          text("dataProviderThreadCount", RunConfiguration::getDataProviderThreadCount, RunConfiguration::setDataProviderThreadCount),
-          integer("suiteThreadPoolSize", RunConfiguration::getSuiteThreadPoolSize, RunConfiguration::setSuiteThreadPoolSize),
+          text(
+              "dataProviderThreadCount",
+              RunConfiguration::getDataProviderThreadCount,
+              RunConfiguration::setDataProviderThreadCount),
+          integer(
+              "suiteThreadPoolSize",
+              RunConfiguration::getSuiteThreadPoolSize,
+              RunConfiguration::setSuiteThreadPoolSize),
           text("suiteName", RunConfiguration::getSuiteName, RunConfiguration::setSuiteName),
           text("testName", RunConfiguration::getTestName, RunConfiguration::setTestName),
           list("testNames", RunConfiguration::getTestNames, RunConfiguration::setTestNames),
-          bool("ignoreMissedTestNames", RunConfiguration::getIgnoreMissedTestNames, RunConfiguration::setIgnoreMissedTestNames),
+          bool(
+              "ignoreMissedTestNames",
+              RunConfiguration::getIgnoreMissedTestNames,
+              RunConfiguration::setIgnoreMissedTestNames),
           list("methods", RunConfiguration::getMethods, RunConfiguration::setMethods),
           list("reporters", RunConfiguration::getReporters, RunConfiguration::setReporters),
           list("suiteFiles", RunConfiguration::getSuiteFiles, RunConfiguration::setSuiteFiles));
@@ -79,21 +117,21 @@ public final class RunConfigurationCodec {
 
   private static Property text(
       String name,
-      Function<RunConfiguration, String> getter,
+      Function<RunConfiguration, @Nullable String> getter,
       BiConsumer<RunConfiguration, String> setter) {
     return new Value<>(name, getter, setter, (property, text) -> text);
   }
 
   private static Property bool(
       String name,
-      Function<RunConfiguration, Boolean> getter,
+      Function<RunConfiguration, @Nullable Boolean> getter,
       BiConsumer<RunConfiguration, Boolean> setter) {
     return new Value<>(name, getter, setter, RunConfigurationCodec::toBoolean);
   }
 
   private static Property integer(
       String name,
-      Function<RunConfiguration, Integer> getter,
+      Function<RunConfiguration, @Nullable Integer> getter,
       BiConsumer<RunConfiguration, Integer> setter) {
     return new Value<>(name, getter, setter, RunConfigurationCodec::toInteger);
   }
@@ -123,13 +161,13 @@ public final class RunConfigurationCodec {
   private static final class Value<T> implements Property {
 
     private final String name;
-    private final Function<RunConfiguration, T> getter;
+    private final Function<RunConfiguration, @Nullable T> getter;
     private final BiConsumer<RunConfiguration, T> setter;
     private final BiFunction<String, String, T> parser;
 
     Value(
         String name,
-        Function<RunConfiguration, T> getter,
+        Function<RunConfiguration, @Nullable T> getter,
         BiConsumer<RunConfiguration, T> setter,
         BiFunction<String, String, T> parser) {
       this.name = name;
@@ -147,8 +185,7 @@ public final class RunConfigurationCodec {
     }
 
     @Override
-    public void decode(
-        Properties properties, Set<String> unknown, RunConfiguration configuration) {
+    public void decode(Properties properties, Set<String> unknown, RunConfiguration configuration) {
       String text = properties.getProperty(name);
       if (text != null) {
         unknown.remove(name);
@@ -181,8 +218,7 @@ public final class RunConfigurationCodec {
     }
 
     @Override
-    public void decode(
-        Properties properties, Set<String> unknown, RunConfiguration configuration) {
+    public void decode(Properties properties, Set<String> unknown, RunConfiguration configuration) {
       List<String> elements = new ArrayList<>();
       String element = properties.getProperty(name + ".0");
       while (element != null) {

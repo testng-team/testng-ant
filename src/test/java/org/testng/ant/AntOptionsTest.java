@@ -9,9 +9,9 @@ import java.nio.file.Paths;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.tools.ant.BuildException;
-import org.testng.ant.samples.broken.StopAfterOtherRunSample;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.testng.ant.samples.broken.StopAfterOtherRunSample;
 
 public class AntOptionsTest extends AntBuildTest {
 
@@ -88,6 +88,13 @@ public class AntOptionsTest extends AntBuildTest {
       {"nothing-to-run", "No suites, classes, methods or jar file was specified."},
       {"only-groups", "No class filesets or xml file sets specified while using groups"},
       {"not-a-file", "Only resources that are files are supported"},
+      {"reporter-without-class", "The element <reporter> needs the attribute classname"},
+      {"reporter-with-blank-class", "The element <reporter> needs the attribute classname"},
+      {"reporter-property-without-name", "A <property> of <reporter> needs the attribute name"},
+      {
+        "reporter-property-without-value",
+        "The property label of <reporter> needs the attribute value"
+      },
     };
   }
 
@@ -153,7 +160,8 @@ public class AntOptionsTest extends AntBuildTest {
 
   @Test
   public void keepsTheRunsOfTheSameJvmApart() {
-    // The first run waits for the end of the second one, and stops. The second one must not hide it.
+    // The first run waits for the end of the second one, and stops. The second one must not hide
+    // it.
     System.setProperty(StopAfterOtherRunSample.DIRECTORY, build.directory().toString());
     try {
       assertThatThrownBy(() -> build.run("parallel-in-the-same-jvm"))
@@ -204,8 +212,7 @@ public class AntOptionsTest extends AntBuildTest {
   @Test(description = "testng-ant#12")
   public void acceptsACommaAndASpaceInThePaths() {
     build.run("comma-and-space");
-    assertThat(build.results())
-        .containsExactly("OnlyHere.test passed", "OnlyHere.test passed");
+    assertThat(build.results()).containsExactly("OnlyHere.test passed", "OnlyHere.test passed");
     assertThat(build.tests()).containsExactly("My suite/Ant-test", "My sources/Ant-test");
     assertThat(build.directory().resolve("Project, Test/output")).isDirectory();
   }
@@ -258,7 +265,8 @@ public class AntOptionsTest extends AntBuildTest {
     build.run(target);
     // The command, at the level verbose, has the paths of the arguments and of the status.
     Matcher files =
-        Pattern.compile("'(?:-Dtestng\\.ant\\.status\\.file=)?([^']*testng\\d+(?:\\.status)?)'").matcher(build.log());
+        Pattern.compile("'(?:-Dtestng\\.ant\\.status\\.file=)?([^']*testng\\d+(?:\\.status)?)'")
+            .matcher(build.log());
     for (int i = 0; i < 2; i++) {
       assertThat(files.find()).isTrue();
       assertThat(Paths.get(files.group(1))).doesNotExist();
