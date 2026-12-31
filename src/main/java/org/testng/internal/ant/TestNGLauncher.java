@@ -104,11 +104,7 @@ public final class TestNGLauncher {
       return runArguments(CommandLine.write(configuration));
     }
     RunProgress progress = new RunProgress();
-    TestNG testng = new TestNG();
-    // The first one: an exception of another listener must not hide the start of a suite.
-    testng.addListener(new CompletionReporter(progress));
-    TestNGConfigurer.configure(testng, configuration);
-    testng.run();
+    TestNG testng = TestNGConfigurer.run(configuration, progress);
     return progress.isCompleted() ? testng.getStatus() : ABORTED;
   }
 
