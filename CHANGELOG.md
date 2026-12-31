@@ -10,7 +10,8 @@ One jar now works with TestNG 4.4.7 to 8, on Ant 1.8.0 or higher and Java 8 or h
 - The build fails if a file of `<classfileset>` can be the one of several classes. Before, the task took the first class that it found, which could be the wrong one ([#31](https://github.com/testng-team/testng-ant/pull/31)).
 - `forkJvm="false"` needs TestNG 7.13 or higher, because older versions can stop the JVM of Ant.
 - The default names of the suite and of the test are `Ant-suite` and `Ant-test`, and not `Ant suite` and `Ant test`. The paths of some reports have these names. With the old ones, the task fails with TestNG 7.13 ([#16](https://github.com/testng-team/testng-ant/pull/16), by Ryan Schmitt).
-- The JVM of the tests starts `org.testng.internal.ant.TestNGLauncher`, and not `org.testng.TestNG`. With TestNG 8, a subclass of the task that adds an option to `createArguments()` gets an error if the task does not have this option.
+- The JVM of the tests starts `org.testng.ant.internal.TestNGLauncher`, and not `org.testng.TestNG`. With TestNG 8, a subclass of the task that adds an option to `createArguments()` gets an error if the task does not have this option.
+- The internal classes are in `org.testng.ant.internal`, and not in `org.testng.internal.ant`, which is also in `testng.jar` 7.3.0 to 7.9.0. A subclass of the task that overrides `addConfiguredReporter` must import `AntReporterConfig` from there.
 
 ### Added
 

@@ -1,4 +1,4 @@
-package org.testng.internal.ant;
+package org.testng.ant.internal;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
