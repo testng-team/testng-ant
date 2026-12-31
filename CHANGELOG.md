@@ -2,12 +2,13 @@
 
 ## 2.0.0 (not released yet)
 
-One jar now works with TestNG 4.4.7 to 8, on Ant 1.8.0 or higher and Java 8 or higher. The [README](README.md#supported-versions) says what is tested for each version.
+One jar now works with TestNG 4.4.7 to 8, on Ant 1.10.0 or higher and Java 8 or higher. The [README](README.md#supported-versions) says what is tested for each version.
 
 ### Changes that can break a build
 
 - The build fails when TestNG stops before the end of the tests, even without `haltonfailure`. For example, TestNG cannot create an instance of a test class, a test calls `System.exit`, or the run takes longer than `timeOut`. Before, the build could be successful without any test. If you set `failureProperty` and not `haltonfailure`, the task sets the property and the build goes on. A failed test still does not fail the build by default ([#10](https://github.com/testng-team/testng-ant/issues/10)).
 - The build fails if a file of `<classfileset>` can be the one of several classes. Before, the task took the first class that it found, which could be the wrong one ([#31](https://github.com/testng-team/testng-ant/pull/31)).
+- The task needs Ant 1.10.0 or higher. Ant 1.9 and older are at their end of life.
 - `forkJvm="false"` needs TestNG 7.13 or higher, because older versions can stop the JVM of Ant.
 - The default names of the suite and of the test are `Ant-suite` and `Ant-test`, and not `Ant suite` and `Ant test`. The paths of some reports have these names. With the old ones, the task fails with TestNG 7.13 ([#16](https://github.com/testng-team/testng-ant/pull/16), by Ryan Schmitt).
 - The JVM of the tests starts `org.testng.ant.internal.TestNGLauncher`, and not `org.testng.TestNG`. With TestNG 8, a subclass of the task that adds an option to `createArguments()` gets an error if the task does not have this option.

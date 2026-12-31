@@ -126,8 +126,8 @@ jobs:
       - name: 'Build'
         run: ./mvnw clean package -DskipTests
 
-      - name: 'Test with Ant 1.8.0'
-        run: ./mvnw failsafe:integration-test failsafe:verify -Dant.version=1.8.0
+      - name: 'Test with Ant 1.10.0'
+        run: ./mvnw failsafe:integration-test failsafe:verify -Dant.version=1.10.0
 
       - name: 'Keep the logs of a failure'
         if: failure()

@@ -1,6 +1,6 @@
 # TestNG Ant Task
 
-This task runs TestNG tests from an Ant build. It needs Ant 1.8.0, Java 8 and TestNG 4.4.7, or higher versions. The [README](https://github.com/testng-team/testng-ant#supported-versions) has the limits of the older versions of TestNG, and the [changelog](https://github.com/testng-team/testng-ant/blob/main/CHANGELOG.md) has the changes of each release.
+This task runs TestNG tests from an Ant build. It needs Ant 1.10.0, Java 8 and TestNG 4.4.7, or higher versions. The [README](https://github.com/testng-team/testng-ant#supported-versions) has the limits of the older versions of TestNG, and the [changelog](https://github.com/testng-team/testng-ant/blob/main/CHANGELOG.md) has the changes of each release.
 
 **This page is for `testng-ant` 2.0.0, which is not released yet.** The last release is 1.0.0: see [Use 1.0.0](#use-100). To try 2.0.0, use its [snapshot](#try-200-before-its-release).
 
@@ -50,6 +50,7 @@ Some attributes and rules of this page are only in 2.0.0: see [Move from 1.0.0](
 * You can use `<taskdef resource="testngtasks"/>`. 1.0.0 does not have this resource, and needs `classname="org.testng.TestNGAntTask"`, with TestNG 7.10.2 or higher on the class path of the task.
 * The build fails if TestNG stops before the end of the tests: see [When the build fails](#when-the-build-fails).
 * The build also fails if a file of `<classfileset>` can be the one of several classes. This happens only for a file that is not in a directory of the class path, nor at its place under the `dir` of the `<fileset>`. The message names the classes. Set `dir` to the root of the packages.
+* The task needs Ant 1.10.0 or higher.
 * `forkJvm="false"` needs TestNG 7.13 or higher.
 * The default names are `Ant-suite` and `Ant-test`, without a space. The paths of some reports have these names.
 
