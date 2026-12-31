@@ -95,6 +95,24 @@
     <target name="stopped-missing-listener">
         <stopped forkjvm="${fork}" classfilesetref="outcomes" groups="passes" listeners="org.example.Missing"/>
     </target>
+    <target name="stopped-unknown-testng">
+        <echo file="${output}/unknown/src/org/testng/TestNG.java"><![CDATA[package org.testng;
+
+/** Has neither the setters of TestNG 7.13, nor the command line of the older versions. */
+public class TestNG {
+  public int getStatus() {
+    return 0;
+  }
+}
+]]></echo>
+        <mkdir dir="${output}/unknown/classes"/>
+        <javac srcdir="${output}/unknown/src" destdir="${output}/unknown/classes" includeantruntime="false"/>
+        <path id="unknown-testng">
+            <pathelement location="${output}/unknown/classes"/>
+            <path refid="tests"/>
+        </path>
+        <stopped forkjvm="${fork}" classpathref="unknown-testng" classfilesetref="outcomes" groups="passes"/>
+    </target>
     <target name="stopped-wrong-number">
         <stopped forkjvm="${fork}" classfilesetref="outcomes" groups="passes" threadcount="many"/>
     </target>
