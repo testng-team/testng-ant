@@ -18,8 +18,11 @@ With TestNG 8, you do not need `testng-cli` or `testng-cli-jcommander`.
 
 | Version | Tests in the CI | Support |
 | --- | --- | --- |
-| The last TestNG 7, and TestNG 8 | All the tests, on Linux and Windows. The jar also runs with Ant 1.8.0 and with the last Ant. | Each attribute of the task works. We fix the bugs. |
+| TestNG 7.13.0 | All the tests, on Linux and Windows. The jar also runs with Ant 1.8.0 and with Ant 1.10.18. | We fix the bugs. |
+| TestNG 8.0.0-beta2 | All the tests, on Linux and Windows | Experimental until the release of TestNG 8. We fix the bugs. |
 | Each older release since TestNG 4.4.7 | One build of Ant on Linux, which checks the main functions | Best effort. An attribute works only if this version of TestNG has the option for it. If not, the task reports a failure. |
+
+The [documentation](docs/index.md#attributes) says which attributes do nothing or have limits, such as `mode`, `junit` and `randomizeSuites`.
 
 The tests do not cover each combination of Ant, Java, TestNG and operating system. These versions have limits:
 
@@ -51,7 +54,7 @@ The logs are in `target/it/java-*/*/log.txt`.
 
 ## Jar location
 
-The TestNG Ant jar can be downloaded from [Maven Central](https://repo1.maven.org/maven2/org/testng/testng-ant/). The [changelog](CHANGELOG.md) has the changes of each release, and [testng.org/testng-ant](https://testng.org/testng-ant/) has the documentation of the task
+The releases are on [Maven Central](https://repo1.maven.org/maven2/org/testng/testng-ant/). The last one is 1.0.0: this page and the documentation are for 2.0.0, which is not released yet, and say how to [try its snapshot](docs/index.md#try-200-before-its-release). The [changelog](CHANGELOG.md) has the changes of each release, and [testng.org/testng-ant](https://testng.org/testng-ant/) has the documentation of the task.
 
 This jar contains ONLY the TestNG Ant integration code alone. It is NOT a fat/uber jar that includes TestNG within it.
 TestNG jar needs to be explicitly provided in the CLASSPATH for the integration to work fine.
@@ -64,7 +67,7 @@ Each push to `main` publishes the snapshot to `https://central.sonatype.com/repo
 
 ### Releases
 
-First, complete [CHANGELOG.md](CHANGELOG.md), and replace "not released yet" with the date. To use it for the GitHub release, save a draft release for the new tag: the workflow publishes this draft. Without a draft, GitHub writes the notes from the pull requests.
+First, complete [CHANGELOG.md](CHANGELOG.md), and replace "not released yet" with the date. For 2.0.0, also remove the text about the unreleased version from this file, `docs/index.md` and `docs/sample.md`: `grep -rn "not released yet" README.md CHANGELOG.md docs` finds it. To use it for the GitHub release, save a draft release for the new tag: the workflow publishes this draft. Without a draft, GitHub writes the notes from the pull requests.
 
 In the *Actions* tab, select **Release**, then **Run workflow**. Every field is optional:
 

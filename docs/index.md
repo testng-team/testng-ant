@@ -2,11 +2,11 @@
 
 This task runs TestNG tests from an Ant build. It needs Ant 1.8.0, Java 8 and TestNG 4.4.7, or higher versions. The [README](https://github.com/testng-team/testng-ant#supported-versions) has the limits of the older versions of TestNG, and the [changelog](https://github.com/testng-team/testng-ant/blob/main/CHANGELOG.md) has the changes of each release.
 
-This page is for `testng-ant` 2.0.0. If you use 1.0.0, read [Move from 1.0.0](#move-from-100).
+**This page is for `testng-ant` 2.0.0, which is not released yet.** The last release is 1.0.0: see [Use 1.0.0](#use-100). To try 2.0.0, use its [snapshot](#try-200-before-its-release).
 
 ## Install the task
 
-Download `testng-ant.jar` from [Maven Central](https://central.sonatype.com/artifact/org.testng/testng-ant), where its coordinates are `org.testng:testng-ant`. Then define the task:
+Put `testng-ant.jar` in your build, then define the task:
 
 ``` xml
 <taskdef resource="testngtasks" classpath="lib/testng-ant.jar"/>
@@ -18,10 +18,38 @@ If you keep `testng.jar` on the class path of the task, put `testng-ant.jar` bef
 
 The [sample](sample.md) is a complete build.
 
+### Try 2.0.0 before its release
+
+The snapshot `org.testng:testng-ant:2.0.0-SNAPSHOT` changes with each commit, and is not for production. This Maven command downloads it:
+
+``` shell
+mvn dependency:get -Dartifact=org.testng:testng-ant:2.0.0-SNAPSHOT -Dtransitive=false -DremoteRepositories=https://central.sonatype.com/repository/maven-snapshots/
+```
+
+The jar is then in `~/.m2/repository/org/testng/testng-ant/2.0.0-SNAPSHOT`.
+
+### Use 1.0.0
+
+Download [testng-ant-1.0.0.jar](https://repo1.maven.org/maven2/org/testng/testng-ant/1.0.0/testng-ant-1.0.0.jar) from Maven Central. It needs Java 11, and TestNG 7.10.2 or higher, but not TestNG 8. Put TestNG and its dependencies on the class path of the task too, for example with the jars in `lib/testng`:
+
+``` xml
+<taskdef name="testng" classname="org.testng.TestNGAntTask">
+    <classpath>
+        <pathelement location="lib/testng-ant-1.0.0.jar"/>
+        <fileset dir="lib/testng" includes="*.jar"/>
+    </classpath>
+</taskdef>
+```
+
+With TestNG 7.13, also set `suitename` and `testname` to names without a space, for example `suitename="Ant-suite" testname="Ant-test"`. The default names of 1.0.0 have a space, and TestNG 7.13 then fails with "Failed to parse suite".
+
+Some attributes and rules of this page are only in 2.0.0: see [Move from 1.0.0](#move-from-100), and the [changelog](https://github.com/testng-team/testng-ant/blob/main/CHANGELOG.md).
+
 ### Move from 1.0.0
 
 * You can use `<taskdef resource="testngtasks"/>`. 1.0.0 does not have this resource, and needs `classname="org.testng.TestNGAntTask"`, with TestNG 7.10.2 or higher on the class path of the task.
 * The build fails if TestNG stops before the end of the tests: see [When the build fails](#when-the-build-fails).
+* The build also fails if a file of `<classfileset>` can be the one of several classes. This happens only for a file that is not in a directory of the class path, nor at its place under the `dir` of the `<fileset>`. The message names the classes. Set `dir` to the root of the packages.
 * `forkJvm="false"` needs TestNG 7.13 or higher.
 * The default names are `Ant-suite` and `Ant-test`, without a space. The paths of some reports have these names.
 
