@@ -121,9 +121,15 @@
     <target name="parallel-in-the-same-jvm">
         <parallel>
             <run forkjvm="false">
-                <classfileset dir="target/test-classes" includes="**/broken/SlowNoInstanceSample.class"/>
+                <classfileset dir="target/test-classes" includes="**/broken/StopAfterOtherRunSample.class"/>
             </run>
-            <run classfilesetref="outcomes" outputdir="${output}/parallel" forkjvm="false" groups="passes" failureproperty="other-failed"/>
+            <sequential>
+                <waitfor maxwait="60" maxwaitunit="second" checkevery="50">
+                    <available file="${output}/first-started"/>
+                </waitfor>
+                <run classfilesetref="outcomes" outputdir="${output}/parallel" forkjvm="false" groups="passes" failureproperty="other-failed"/>
+                <touch file="${output}/other-ended"/>
+            </sequential>
         </parallel>
     </target>
     <target name="no-tests">
@@ -146,6 +152,21 @@
         </run>
     </target>
 
+    <!-- The class path has a.b.Same and src.a.b.Same. The files are empty: the task does not read them. -->
+    <target name="ambiguous-file">
+        <mkdir dir="${output}/classes/a/b"/>
+        <touch file="${output}/classes/a/b/Same.class"/>
+        <mkdir dir="${output}/classes/src/a/b"/>
+        <touch file="${output}/classes/src/a/b/Same.class"/>
+        <mkdir dir="${output}/src/a/b"/>
+        <touch file="${output}/src/a/b/Same.java"/>
+        <testng outputdir="${output}">
+            <classpath path="${output}/classes"/>
+            <resources>
+                <file file="${output}/src/a/b/Same.java"/>
+            </resources>
+        </testng>
+    </target>
     <target name="union">
         <run groups="passes" haltonfailure="true">
             <union>

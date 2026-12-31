@@ -21,12 +21,15 @@ import org.apache.tools.ant.taskdefs.LogOutputStream;
 import org.apache.tools.ant.taskdefs.PumpStreamHandler;
 import org.apache.tools.ant.types.*;
 import org.apache.tools.ant.types.resources.FileProvider;
+import org.apache.tools.ant.types.resources.FileResource;
 import org.apache.tools.ant.types.selectors.FilenameSelector;
 import org.jspecify.annotations.Nullable;
 import org.testng.internal.ant.AntReporterConfig;
 import org.testng.internal.ant.ClassNames;
 import org.testng.internal.ant.CommandLine;
+import org.testng.internal.ant.NameList;
 import org.testng.internal.ant.RunConfiguration;
+import org.testng.internal.ant.RunConfigurationCodec;
 import org.testng.internal.ant.TestNGLauncher;
 
 /**
@@ -520,7 +523,7 @@ public class TestNGAntTask extends Task {
       actOnResult(
           hasOwnArguments()
               ? runInThisJvm(List.class, createArguments())
-              : runInThisJvm(Properties.class, createConfiguration().toProperties()),
+              : runInThisJvm(Properties.class, RunConfigurationCodec.encode(createConfiguration())),
           false);
       return;
     }
@@ -529,9 +532,11 @@ public class TestNGAntTask extends Task {
     // Another main class only knows the file of the arguments, in the default charset.
     boolean ownLauncher = TestNGLauncher.class.getName().equals(m_mainClass);
     printDebugInfo();
-    File arguments = createTempFile("");
-    @Nullable File status = ownLauncher ? createTempFile(".status") : null;
+    @Nullable File arguments = null;
+    @Nullable File status = null;
     try {
+      arguments = createTempFile("");
+      status = ownLauncher ? createTempFile(".status") : null;
       if (ownLauncher && !hasOwnArguments()) {
         writeConfiguration(arguments);
         cmd.createArgument().setValue(arguments.getAbsolutePath());
@@ -568,7 +573,7 @@ public class TestNGAntTask extends Task {
   }
 
   private void writeConfiguration(File file) {
-    Properties properties = createConfiguration().toProperties();
+    Properties properties = RunConfigurationCodec.encode(createConfiguration());
     dump(file, new TreeMap<>(properties).entrySet());
     try (Writer writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
       properties.store(writer, null);
@@ -588,8 +593,13 @@ public class TestNGAntTask extends Task {
   }
 
   private void delete(@Nullable File file) {
-    if (file != null && !file.delete()) {
-      log("Cannot delete " + file, Project.MSG_VERBOSE);
+    if (file == null) {
+      return;
+    }
+    try {
+      Files.deleteIfExists(file.toPath());
+    } catch (IOException e) {
+      log("Cannot delete " + file + " before the end of Ant: " + e, Project.MSG_VERBOSE);
       file.deleteOnExit();
     }
   }
@@ -688,46 +698,46 @@ public class TestNGAntTask extends Task {
 
   private RunConfiguration createConfiguration() {
     RunConfiguration configuration = new RunConfiguration();
-    configuration.skipFailedInvocationCounts = m_skipFailedInvocationCounts;
-    configuration.verbose = m_verbose;
+    configuration.setSkipFailedInvocationCounts(m_skipFailedInvocationCounts);
+    configuration.setVerbose(m_verbose);
     if (m_useDefaultListeners != null) {
-      configuration.useDefaultListeners =
+      configuration.setUseDefaultListeners(
           "yes".equalsIgnoreCase(m_useDefaultListeners)
-              || "true".equalsIgnoreCase(m_useDefaultListeners);
+              || "true".equalsIgnoreCase(m_useDefaultListeners));
     }
-    configuration.outputDirectory = createOutputDir();
+    configuration.setOutputDirectory(createOutputDir());
     if (m_testjar != null && m_testjar.isFile()) {
-      configuration.testJar = m_testjar.getAbsolutePath();
+      configuration.setTestJar(m_testjar.getAbsolutePath());
     }
-    configuration.xmlPathInJar = m_xmlPathInJar;
-    configuration.groups = blankToNull(m_includedGroups);
-    configuration.excludedGroups = blankToNull(m_excludedGroups);
-    configuration.classes = getClassNames();
-    configuration.listeners =
+    configuration.setXmlPathInJar(m_xmlPathInJar);
+    configuration.setGroups(blankToNull(m_includedGroups));
+    configuration.setExcludedGroups(blankToNull(m_excludedGroups));
+    configuration.setClasses(getClassNames());
+    configuration.setListeners(
         m_listeners.stream()
-            .flatMap(listener -> CommandLine.split(listener, "[,;]").stream())
-            .collect(Collectors.toList());
-    configuration.methodSelectors = m_methodselectors;
-    configuration.objectFactory = m_objectFactory;
-    configuration.testRunnerFactory = m_testRunnerFactory;
-    configuration.parallel = m_parallelMode;
-    configuration.configFailurePolicy = m_configFailurePolicy;
-    configuration.randomizeSuites = m_randomizeSuites;
-    configuration.threadCount = m_threadCount;
-    configuration.dataProviderThreadCount = m_dataproviderthreadCount;
-    configuration.suiteThreadPoolSize = m_suiteThreadPoolSize;
-    configuration.suiteName = blankToNull(m_suiteName);
-    configuration.testName = blankToNull(m_testName);
+            .flatMap(listener -> NameList.split(listener, "[,;]").stream())
+            .collect(Collectors.toList()));
+    configuration.setMethodSelectors(m_methodselectors);
+    configuration.setObjectFactory(m_objectFactory);
+    configuration.setTestRunnerFactory(m_testRunnerFactory);
+    configuration.setParallel(m_parallelMode);
+    configuration.setConfigFailurePolicy(m_configFailurePolicy);
+    configuration.setRandomizeSuites(m_randomizeSuites);
+    configuration.setThreadCount(m_threadCount);
+    configuration.setDataProviderThreadCount(m_dataproviderthreadCount);
+    configuration.setSuiteThreadPoolSize(m_suiteThreadPoolSize);
+    configuration.setSuiteName(blankToNull(m_suiteName));
+    configuration.setTestName(blankToNull(m_testName));
     if (m_testNames != null) {
-      configuration.testNames = CommandLine.split(m_testNames, ",");
+      configuration.setTestNames(NameList.split(m_testNames, ","));
     }
-    configuration.ignoreMissedTestNames = m_ignoreMissedTestNames;
+    configuration.setIgnoreMissedTestNames(m_ignoreMissedTestNames);
     if (m_methods != null) {
-      configuration.methods = CommandLine.split(m_methods, ",");
+      configuration.setMethods(NameList.split(m_methods, ","));
     }
-    configuration.reporters =
-        reporterConfigs.stream().map(AntReporterConfig::serialize).collect(Collectors.toList());
-    configuration.suiteFiles = getSuiteFileNames();
+    configuration.setReporters(
+        reporterConfigs.stream().map(AntReporterConfig::serialize).collect(Collectors.toList()));
+    configuration.setSuiteFiles(getSuiteFileNames());
     return configuration;
   }
 
@@ -745,7 +755,10 @@ public class TestNGAntTask extends Task {
   }
 
   private List<String> getClassNames() {
-    List<File> files = getFiles(m_classFilesets);
+    List<FileProvider> files = getFileProviders(m_classFilesets);
+    if (files.isEmpty()) {
+      return Collections.emptyList();
+    }
     Path classPath = new Path(getProject());
     if (getJavaCommand().getClasspath() != null) {
       classPath.append(getJavaCommand().getClasspath());
@@ -754,10 +767,18 @@ public class TestNGAntTask extends Task {
     loader.setParentFirst(false);
     try {
       ClassNames names = new ClassNames(classPath.list(), loader);
-      return files.stream().map(names::nameOrPath).collect(Collectors.toList());
+      return files.stream()
+          .map(file -> names.nameOrPath(file.getFile(), getBaseDirectory(file)))
+          .collect(Collectors.toList());
+    } catch (IllegalArgumentException e) {
+      throw new BuildException(e.getMessage(), e, getLocation());
     } finally {
       loader.cleanup();
     }
+  }
+
+  private static @Nullable File getBaseDirectory(FileProvider file) {
+    return file instanceof FileResource ? ((FileResource) file).getBaseDir() : null;
   }
 
   private static @Nullable String blankToNull(@Nullable String value) {
@@ -1039,7 +1060,13 @@ public class TestNGAntTask extends Task {
    * @throws BuildException if the resource collection is not a file resource
    */
   private List<File> getFiles(List<ResourceCollection> resources) throws BuildException {
-    List<File> files = new ArrayList<>();
+    return getFileProviders(resources).stream()
+        .map(FileProvider::getFile)
+        .collect(Collectors.toList());
+  }
+
+  private List<FileProvider> getFileProviders(List<ResourceCollection> resources) {
+    List<FileProvider> files = new ArrayList<>();
     for (ResourceCollection rc : resources) {
       for (Resource o : rc) {
         FileProvider provider = o.as(FileProvider.class);
@@ -1054,7 +1081,7 @@ public class TestNGAntTask extends Task {
         if (!file.exists()) {
           log("'" + o.toLongString() + "' does not exist", Project.MSG_VERBOSE);
         }
-        files.add(file);
+        files.add(provider);
       }
     }
     return files;

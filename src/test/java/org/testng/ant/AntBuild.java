@@ -6,12 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.apache.tools.ant.BuildFileRule;
 
 /**
@@ -28,8 +25,14 @@ final class AntBuild {
 
   AntBuild(String buildFile) throws IOException {
     directory = Files.createTempDirectory(Files.createDirectories(Paths.get("target/ant")), "run ");
-    rule.configureProject("src/test/resources/ant/" + buildFile);
-    setProperty("output", directory.toAbsolutePath().toString());
+    try {
+      rule.configureProject("src/test/resources/ant/" + buildFile);
+      setProperty("output", directory.toAbsolutePath().toString());
+    } catch (RuntimeException | Error e) {
+      // Nobody else can delete the directory of a build that does not exist.
+      TestFiles.delete(directory);
+      throw e;
+    }
   }
 
   void setProperty(String name, String value) {
@@ -77,16 +80,15 @@ final class AntBuild {
     return results;
   }
 
+  /** Two runs of the same method have different directories, so their logs have different names. */
   void saveLog(String name) throws IOException {
     Path logs = Files.createDirectories(Paths.get("target/ant-logs"));
-    Files.write(logs.resolve(name + ".txt"), log().getBytes(StandardCharsets.UTF_8));
+    Files.write(
+        logs.resolve(name + " " + directory.getFileName() + ".txt"),
+        log().getBytes(StandardCharsets.UTF_8));
   }
 
   void delete() throws IOException {
-    try (Stream<Path> files = Files.walk(directory)) {
-      for (Path file : files.sorted(Comparator.reverseOrder()).collect(Collectors.toList())) {
-        Files.delete(file);
-      }
-    }
+    TestFiles.delete(directory);
   }
 }

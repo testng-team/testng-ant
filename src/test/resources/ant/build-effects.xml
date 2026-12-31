@@ -93,6 +93,28 @@
         <run classfilesetref="effects" groups="invocations" haltonfailure="false" skipfailedinvocationcounts="true"/>
     </target>
 
+    <!-- Without the attribute, the suite file decides. -->
+    <target name="skip-failed-invocations-of-the-suite">
+        <run haltonfailure="false" forkjvm="${fork}">
+            <xmlfileset dir="src/test/resources/ant" includes="skip-failed-invocations.xml"/>
+        </run>
+    </target>
+    <target name="skip-failed-invocations-of-the-task">
+        <run haltonfailure="false" forkjvm="${fork}" skipfailedinvocationcounts="true">
+            <xmlfileset dir="src/test/resources/ant" includes="failed-invocations.xml"/>
+        </run>
+    </target>
+    <target name="failed-invocations-of-the-task">
+        <run haltonfailure="false" forkjvm="${fork}" skipfailedinvocationcounts="false">
+            <xmlfileset dir="src/test/resources/ant" includes="skip-failed-invocations.xml"/>
+        </run>
+    </target>
+    <target name="failed-invocations">
+        <run haltonfailure="false" forkjvm="${fork}">
+            <xmlfileset dir="src/test/resources/ant" includes="failed-invocations.xml"/>
+        </run>
+    </target>
+
     <target name="wrong-thread-count">
         <run classfilesetref="outcomes" groups="passes" threadcount="many"/>
     </target>

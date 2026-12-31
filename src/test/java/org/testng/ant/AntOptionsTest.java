@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import org.apache.tools.ant.BuildException;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.testng.ant.samples.broken.StopAfterOtherRunSample;
 
 public class AntOptionsTest extends AntBuildTest {
 
@@ -152,11 +153,26 @@ public class AntOptionsTest extends AntBuildTest {
 
   @Test
   public void keepsTheRunsOfTheSameJvmApart() {
-    // The first run stops after the end of the second one, which must not hide it.
-    assertThatThrownBy(() -> build.run("parallel-in-the-same-jvm"))
-        .isInstanceOf(BuildException.class)
-        .hasMessageContaining("TestNG stopped before the end of the tests");
+    // The first run waits for the end of the second one, and stops. The second one must not hide
+    // it.
+    System.setProperty(StopAfterOtherRunSample.DIRECTORY, build.directory().toString());
+    try {
+      assertThatThrownBy(() -> build.run("parallel-in-the-same-jvm"))
+          .isInstanceOf(BuildException.class)
+          .hasMessageContaining("TestNG stopped before the end of the tests");
+    } finally {
+      System.clearProperty(StopAfterOtherRunSample.DIRECTORY);
+    }
+    assertThat(build.directory().resolve("other-ended")).exists();
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
     assertThat(build.getProperty("other-failed")).isNull();
+  }
+
+  @Test
+  public void refusesAFileOfSeveralClasses() {
+    assertThatThrownBy(() -> build.run("ambiguous-file"))
+        .isInstanceOf(BuildException.class)
+        .hasMessageContaining("src.a.b.Same, a.b.Same");
   }
 
   @Test
@@ -217,6 +233,14 @@ public class AntOptionsTest extends AntBuildTest {
     build.run("subclass");
     assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
     assertThat(build.getProperty("failed")).isNull();
+  }
+
+  @Test(dataProvider = "forks")
+  public void acceptsTheOtherNameOfTheLogInASubclass(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("options", "2 -verbose passes -groups");
+    build.run("subclass");
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
   }
 
   @Test(dataProvider = "forks")

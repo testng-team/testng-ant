@@ -52,6 +52,7 @@ public class EffectsSample {
 
   @Test(groups = "invocations", invocationCount = 3)
   public void invocation() {
+    System.out.println("invocation called");
     throw new IllegalStateException("expected");
   }
 

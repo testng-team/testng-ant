@@ -36,23 +36,51 @@ public class OptionEffectsTest extends AntBuildTest {
   @DataProvider
   public Object[][] effects() {
     return new Object[][] {
-      {"test-jar", "OutcomesSample.passes passed"},
-      {"method-selectors", "OutcomesSample.passes passed"},
-      {"parallel-methods", "EffectsSample.first passed, EffectsSample.second passed"},
-      {"data-provider-threads", "EffectsSample.row passed, EffectsSample.row passed"},
-      {"suite-threads", "EffectsSample.suite passed, EffectsSample.suite passed"},
-      {
-        "skip-failed-invocations",
-        "EffectsSample.invocation failed, EffectsSample.invocation skipped,"
-            + " EffectsSample.invocation skipped"
-      },
+      effect("test-jar", "OutcomesSample.passes passed"),
+      effect("method-selectors", "OutcomesSample.passes passed"),
+      effect("parallel-methods", "EffectsSample.first passed", "EffectsSample.second passed"),
+      effect("data-provider-threads", "EffectsSample.row passed", "EffectsSample.row passed"),
+      effect("suite-threads", "EffectsSample.suite passed", "EffectsSample.suite passed"),
+      effect(
+          "skip-failed-invocations",
+          "EffectsSample.invocation failed",
+          "EffectsSample.invocation skipped",
+          "EffectsSample.invocation skipped"),
     };
   }
 
+  private static Object[] effect(String target, String... results) {
+    return new Object[] {target, results};
+  }
+
   @Test(dataProvider = "effects")
-  public void changesTheResults(String target, String expected) {
+  public void changesTheResults(String target, String[] expected) {
     build.run(target);
-    assertThat(build.results()).containsExactlyInAnyOrder(expected.split(", "));
+    assertThat(build.results()).containsExactlyInAnyOrder(expected);
+  }
+
+  @DataProvider
+  public Object[][] failedInvocations() {
+    return new Object[][] {
+      {"skip-failed-invocations-of-the-suite", "true", 1},
+      {"skip-failed-invocations-of-the-suite", "false", 1},
+      {"skip-failed-invocations-of-the-task", "true", 1},
+      {"skip-failed-invocations-of-the-task", "false", 1},
+      {"failed-invocations-of-the-task", "true", 3},
+      {"failed-invocations-of-the-task", "false", 3},
+      {"failed-invocations", "true", 3},
+      {"failed-invocations", "false", 3},
+    };
+  }
+
+  @Test(dataProvider = "failedInvocations")
+  public void skipsTheFailedInvocations(String target, String fork, int calls) {
+    build.setProperty("fork", fork);
+    build.run(target);
+    assertThat(build.log().split("invocation called", -1)).hasSize(calls + 1);
+    assertThat(build.results())
+        .filteredOn("EffectsSample.invocation failed"::equals)
+        .hasSize(calls);
   }
 
   @Test
