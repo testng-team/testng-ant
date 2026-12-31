@@ -1,4 +1,4 @@
-package org.testng.internal.ant;
+package org.testng.ant.internal;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -119,7 +119,7 @@ public final class TestNGLauncher {
     List<String> arguments =
         withListener(
             args,
-            "org.testng.internal.ant."
+            "org.testng.ant.internal."
                 + (reporter ? "CompletionReporter" : "CompletionSuiteListener"));
     if (!hasSuiteName()) {
       // The task always gives these options.
