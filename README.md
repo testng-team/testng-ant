@@ -19,7 +19,7 @@ TestNG jar needs to be explicitly provided in the CLASSPATH for the integration 
 
 ### Snapshots
 
-Each push to `main` publishes the snapshot to `https://central.sonatype.com/repository/maven-snapshots/`, with the workflow `deploy.yml`. A push that changes only Markdown files does not. The workflow skips a version that is not a snapshot.
+Each push to `main` publishes the snapshot to `https://central.sonatype.com/repository/maven-snapshots/`, with the workflow `deploy.yml`. A push that changes only Markdown files does not. The workflow only runs from `main`, and skips a version that is not a snapshot.
 
 ### Releases
 

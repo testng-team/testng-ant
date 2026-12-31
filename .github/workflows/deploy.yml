@@ -10,11 +10,22 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    # Another branch can have the same snapshot version, and must not replace the snapshot of main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+      # Before the setup, so that a release commit does not import the key of the signatures.
+      - name: Check that the version is a snapshot
+        id: ver
+        run: |
+          VERSION="$(python3 -c "import xml.etree.ElementTree as e; print(e.parse('pom.xml').getroot().findtext('{http://maven.apache.org/POM/4.0.0}version'))")"
+          echo "Version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Setup Java and Maven
+        if: ${{ endsWith(steps.ver.outputs.version, '-SNAPSHOT') }}
         uses: actions/setup-java@v6
         with:
           java-version: '11'
@@ -24,9 +35,6 @@ jobs:
           server-password: NEXUS_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
-      - name: Resolve project version
-        id: ver
-        run: echo "version=$(./mvnw -q org.apache.maven.plugins:maven-help-plugin:3.5.1:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_OUTPUT"
       - name: Deploy snapshot to Maven Central
         if: ${{ endsWith(steps.ver.outputs.version, '-SNAPSHOT') }}
         run: ./mvnw --no-transfer-progress clean deploy -Pdeploy
