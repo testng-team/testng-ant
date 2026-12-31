@@ -53,6 +53,12 @@ With an older Java, the build skips them. The CI always runs them.
 ./mvnw failsafe:integration-test failsafe:verify -Dant.version=1.10.0
 ```
 
+These tests need no network when the local repository of Maven has the dependencies of the build. After a release, run the [sample with Ivy](docs/sample-ivy.md) as it is, with the jars of Maven Central:
+
+```bash
+./mvnw verify -Dit.test=PackagedTaskIT#runsTheIvySampleWithMavenCentral -Dit.excludedGroups=none
+```
+
 [src/it/versions.txt](src/it/versions.txt) lists the releases of TestNG that the CI tests, each with the last LTS of Java at the date of its release, and Java 8 at least. Add each new release of TestNG there. To run `src/it/build.xml` with them:
 
 ```bash

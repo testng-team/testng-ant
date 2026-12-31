@@ -16,7 +16,7 @@ The class path of the task needs only `testng-ant.jar`. Put `testng.jar` and its
 
 If you keep `testng.jar` on the class path of the task, put `testng-ant.jar` before it: up to 7.9.0, `testng.jar` has its own older version of the task.
 
-The [sample](sample.md) is a complete build.
+The [sample](sample.md) is a complete build. [Another one](sample-ivy.md) downloads the jars with Apache Ivy.
 
 ### Try 2.0.0 before its release
 

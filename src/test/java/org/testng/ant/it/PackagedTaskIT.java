@@ -1,5 +1,6 @@
 package org.testng.ant.it;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -12,11 +13,15 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.apache.ivy.Ivy;
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.launch.Launcher;
 import org.apache.tools.ant.launch.Locator;
@@ -33,7 +38,7 @@ public class PackagedTaskIT {
 
   /** The artifacts that only this project needs. The others are TestNG and its dependencies. */
   private static final String TEST_ARTIFACTS =
-      "(ant|ant-launcher|ant-testutil|assertj-core|byte-buddy|junit|hamcrest(-core)?|surefire-[a-z0-9-]+)"
+      "(ant|ant-launcher|ant-testutil|assertj-core|byte-buddy|ivy|junit|hamcrest(-core)?|surefire-[a-z0-9-]+)"
           + "-[0-9].*";
 
   private final Path target = Paths.get("target/it/maven").toAbsolutePath();
@@ -110,8 +115,8 @@ public class PackagedTaskIT {
     Files.copy(Paths.get(taskJar), work.resolve("lib/testng-ant.jar"));
     Path source = work.resolve("src/example1/SimpleTest.java");
     Files.createDirectories(source.getParent());
-    Files.write(source, sample("java"));
-    Path build = Files.write(work.resolve("build.xml"), sample("xml"));
+    Files.write(source, block("sample.md", "java"));
+    Path build = Files.write(work.resolve("build.xml"), block("sample.md", "xml"));
     Path log = work.resolve("log.txt");
 
     runAnt(log, "-f", build.toString());
@@ -121,13 +126,177 @@ public class PackagedTaskIT {
         .doesNotContain("Slow test");
   }
 
+  /**
+   * Ivy resolves the real POM of the task, from a repository that this test makes: it needs no
+   * network.
+   */
+  @Test
+  public void runsTheIvySampleOfTheDocumentation() throws Exception {
+    Path work = createIvySample("sample-ivy");
+    Path ivyFile = work.resolve("ivy.xml");
+    String ivy = read(ivyFile);
+    String taskVersion = find("name=\"testng-ant\" rev=\"([^\"]+)\"", ivy);
+    String testng = find("name=\"testng\" rev=\"[^\"]+\"", ivy);
+    ivy = ivy.replace(testng, "name=\"testng\" rev=\"" + testngVersion + "\"");
+    Files.write(ivyFile, ivy.getBytes(UTF_8));
+
+    // The build does not download Ivy when lib has it.
+    Path ivyJar = Paths.get(Ivy.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+    String build = read(work.resolve("build.xml"));
+    assertThat("ivy-" + find("name=\"ivy.version\" value=\"([^\"]+)\"", build) + ".jar")
+        .as("the version of Ivy in the page, which must be that of the POM")
+        .isEqualTo(ivyJar.getFileName().toString());
+    Files.copy(ivyJar, Files.createDirectories(work.resolve("lib")).resolve(ivyJar.getFileName()));
+
+    Path repository = work.resolve("repository");
+    addTask(repository, taskVersion);
+    addTestNG(repository);
+    String root = repository.toUri().toString().replace("&", "&amp;");
+    Files.write(
+        work.resolve("ivysettings.xml"),
+        Arrays.asList(
+            "<ivysettings>",
+            "  <settings defaultResolver='test'/>",
+            "  <resolvers>",
+            "    <ibiblio name='test' m2compatible='true' root=\"" + root + "\"/>",
+            "  </resolvers>",
+            "</ivysettings>"));
+
+    runIvySample(work);
+    // The report of Ivy for the configuration of the task, without that of the tests.
+    Path report = work.resolve("ivy/cache/com.example-sample-ant.xml");
+    assertThat(matches("<module organisation=\"[^\"]+\" name=\"([^\"]+)\"", read(report)))
+        .as("the modules of the class path of the task")
+        .containsExactly("testng-ant");
+  }
+
+  /** Runs the page as it is: see README.md. It works only when Maven Central has the release. */
+  @Test(groups = "online")
+  public void runsTheIvySampleWithMavenCentral() throws Exception {
+    runIvySample(createIvySample("sample-ivy-online"));
+  }
+
+  private Path createIvySample(String name) throws IOException {
+    Path work = target.resolve(name);
+    TestFiles.delete(work);
+    Path source = work.resolve("src/example1/SimpleTest.java");
+    Files.createDirectories(source.getParent());
+    Files.write(source, block("sample.md", "java"));
+    List<List<String>> files = blocks("sample-ivy.md", "xml");
+    assertThat(files).hasSize(2);
+    Files.write(work.resolve("ivy.xml"), files.get(0));
+    Files.write(work.resolve("build.xml"), files.get(1));
+    return work;
+  }
+
+  /** Runs the sample with an empty cache. */
+  private static void runIvySample(Path work) throws Exception {
+    Path log = work.resolve("log.txt");
+    runAnt(
+        log,
+        "-f",
+        work.resolve("build.xml").toString(),
+        "-Divy.default.ivy.user.dir=" + work.resolve("ivy"));
+    String text = new String(Files.readAllBytes(log), Charset.defaultCharset());
+    assertThat(text)
+        .contains("[testng] Fast test", "Total tests run: 1, Passes: 1", "BUILD SUCCESSFUL")
+        .doesNotContain("Slow test");
+  }
+
+  /** Returns the group of the only match, or the match if the pattern has no group. */
+  private static String find(String pattern, String text) {
+    List<String> matches = matches(pattern, text);
+    assertThat(matches).as("%s in %s", pattern, text).hasSize(1);
+    return matches.get(0);
+  }
+
+  private static List<String> matches(String pattern, String text) {
+    Matcher matcher = Pattern.compile(pattern).matcher(text);
+    List<String> matches = new ArrayList<>();
+    while (matcher.find()) {
+      matches.add(matcher.groupCount() == 0 ? matcher.group() : matcher.group(1));
+    }
+    return matches;
+  }
+
+  private static String read(Path file) throws IOException {
+    return new String(Files.readAllBytes(file), UTF_8);
+  }
+
+  /** Adds the jar and the POM of this build, with the version of the page. */
+  private void addTask(Path repository, String version) throws IOException {
+    String pom = read(Paths.get("pom.xml"));
+    String current = find("<artifactId>testng-ant</artifactId>\\s*<version>([^<]+)</version>", pom);
+    pom = pom.replace("<version>" + current + "<", "<version>" + version + "<");
+    String name = "testng-ant-" + version + ".jar";
+    Path path = Paths.get("org/testng/testng-ant", version, name);
+    addArtifact(repository, path, Paths.get(taskJar), pom);
+  }
+
+  /**
+   * Adds the libraries that Maven chose for the tests. Their POMs are not the real ones, which can
+   * ask for another version of a library: the local repository of Maven does not always have it.
+   */
+  private void addTestNG(Path repository) throws IOException {
+    Path testng =
+        libraries.stream()
+            .filter(jar -> jar.endsWith("testng-" + testngVersion + ".jar"))
+            .findFirst()
+            .orElseThrow(AssertionError::new);
+    // The local repository of Maven, which has org/testng/testng/<version>/<jar>.
+    Path maven = testng.resolve("../../../../..").normalize();
+    StringBuilder dependencies = new StringBuilder("<dependencies>");
+    for (Path jar : libraries) {
+      if (!jar.equals(testng)) {
+        dependencies.append("<dependency>").append(coordinates(maven, jar)).append("</dependency>");
+      }
+    }
+    dependencies.append("</dependencies>");
+    for (Path jar : libraries) {
+      String pom =
+          "<project><modelVersion>4.0.0</modelVersion>"
+              + coordinates(maven, jar)
+              + (jar.equals(testng) ? dependencies : "")
+              + "</project>";
+      addArtifact(repository, maven.relativize(jar), jar, pom);
+    }
+  }
+
+  private static String coordinates(Path maven, Path jar) {
+    // <group>/<artifact>/<version>/<jar>
+    Path path = maven.relativize(jar);
+    int names = path.getNameCount();
+    return String.format(
+        "<groupId>%s</groupId><artifactId>%s</artifactId><version>%s</version>",
+        path.subpath(0, names - 3).toString().replace(File.separator, "."),
+        path.getName(names - 3),
+        path.getName(names - 2));
+  }
+
+  private static void addArtifact(Path repository, Path path, Path jar, String pom)
+      throws IOException {
+    Path copy = repository.resolve(path);
+    Files.createDirectories(Objects.requireNonNull(copy.getParent()));
+    Files.copy(jar, copy);
+    String name = copy.getFileName().toString().replaceFirst("\\.jar$", ".pom");
+    Files.write(copy.resolveSibling(name), pom.getBytes(UTF_8));
+  }
+
   /** Returns the only block of the page with this language. */
-  private static List<String> sample(String language) throws IOException {
-    List<String> page = Files.readAllLines(Paths.get("docs/sample.md"));
-    assertThat(page).containsOnlyOnce("```" + language);
-    int start = page.indexOf("```" + language) + 1;
-    List<String> rest = page.subList(start, page.size());
-    return rest.subList(0, rest.indexOf("```"));
+  private static List<String> block(String page, String language) throws IOException {
+    List<List<String>> blocks = blocks(page, language);
+    assertThat(blocks).hasSize(1);
+    return blocks.get(0);
+  }
+
+  private static List<List<String>> blocks(String page, String language) throws IOException {
+    List<List<String>> blocks = new ArrayList<>();
+    List<String> rest = Files.readAllLines(Paths.get("docs", page));
+    for (int start; (start = rest.indexOf("```" + language)) >= 0; ) {
+      rest = rest.subList(start + 1, rest.size());
+      blocks.add(rest.subList(0, rest.indexOf("```")));
+    }
+    return blocks;
   }
 
   private Path createDirectoryWithLibraries(String name, String libraryDirectory)
