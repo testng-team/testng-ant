@@ -14,9 +14,9 @@ import org.apache.tools.ant.types.*;
 import org.apache.tools.ant.types.resources.FileProvider;
 import org.apache.tools.ant.types.resources.FileResource;
 import org.apache.tools.ant.types.selectors.FilenameSelector;
-import org.testng.internal.ant.AntReporterConfig;
-import org.testng.internal.ant.ClassNames;
-import org.testng.internal.ant.TestNGLauncher;
+import org.testng.ant.internal.AntReporterConfig;
+import org.testng.ant.internal.ClassNames;
+import org.testng.ant.internal.TestNGLauncher;
 
 import java.io.File;
 import java.io.IOException;
