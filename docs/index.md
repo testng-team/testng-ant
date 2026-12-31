@@ -104,9 +104,15 @@ Give the tests with one of `classfilesetref`, `xmlfilesetref`, `methods` or `tes
 | `listeners` | The classes of the listeners and reporters, separated by commas or spaces. | |
 | `reporter` | The class of one more listener. To set its properties, use the [nested element](#reporter). | |
 | `verbose` | The level of the log of TestNG. From 5, the log of Ant also has the lines of its `VerboseReporter`. | |
-| `dumpCommand` | If `true`, keep the temporary file with the configuration of the run. `ant -verbose` shows its path. | `false` |
-| `dumpEnv` | If `true`, print the environment variables that the task sets. | `false` |
-| `dumpSys` | If `true`, print the system properties of Ant. | `false` |
+| `dumpCommand` | If `true`, print the configuration of the run in the log, and keep the temporary file that has it. Do not use it with [secrets](#secrets). | `false` |
+| `dumpEnv` | If `true`, print the environment variables that the task sets. `ant -debug` shows them. | `false` |
+| `dumpSys` | If `true`, print the system properties of Ant. `ant -debug` shows them. | `false` |
+
+#### Secrets
+
+The configuration of the run has the values of the build file, for example the properties of a [reporter](#reporter). The task writes it to a temporary file that only its owner can read, where the system has POSIX permissions, and deletes the file after the run.
+
+`dumpCommand` prints these values and keeps the file, `dumpEnv` and `dumpSys` print the variables and the properties, and `ant -verbose` shows the command line of the JVM, with its system properties. Do not use them when a value is secret, above all in a public CI.
 
 ### The result
 

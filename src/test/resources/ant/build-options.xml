@@ -235,6 +235,11 @@ public class OnlyHere {
             <jvmarg value="-Dfile.encoding=ISO-8859-1"/>
         </run>
     </target>
+    <target name="private-files">
+        <run dumpcommand="true">
+            <classfileset dir="target/test-classes" includes="**/samples/PermissionsSample.class"/>
+        </run>
+    </target>
     <target name="verbose-reporter-in-the-same-jvm">
         <run classfilesetref="accents" forkjvm="false" haltonfailure="true"/>
     </target>

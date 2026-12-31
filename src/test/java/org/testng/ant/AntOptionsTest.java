@@ -4,11 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.tools.ant.BuildException;
+import org.testng.SkipException;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.testng.ant.samples.broken.StopAfterOtherRunSample;
@@ -232,12 +236,37 @@ public class AntOptionsTest extends AntBuildTest {
   @Test
   public void keepsTheArgumentsInAnotherCharset() throws IOException {
     build.run("another-charset");
-    assertThat(build.results()).containsExactly("AccentsSample.runs passed");
     // With dumpCommand, the file stays.
+    Path file = dumpedFile();
+    try {
+      assertThat(build.results()).containsExactly("AccentsSample.runs passed");
+      assertThat(Files.readAllLines(file)).contains("groups=accentué 日本");
+    } finally {
+      Files.delete(file);
+    }
+  }
+
+  @Test(description = "testng-ant#45")
+  public void hidesItsFilesFromTheOtherUsers() throws IOException {
+    if (!FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+      throw new SkipException("This system has no POSIX permissions");
+    }
+    build.run("private-files");
+    Path file = dumpedFile();
+    try {
+      assertThat(build.results()).containsExactly("PermissionsSample.prints passed");
+      assertThat(build.log()).contains("status file: rw-------");
+      assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+          .isEqualTo("rw-------");
+    } finally {
+      Files.delete(file);
+    }
+  }
+
+  private Path dumpedFile() {
     Matcher file = Pattern.compile("TESTNG PASSED @(.*?) WHICH CONTAINS:").matcher(build.log());
     assertThat(file.find()).isTrue();
-    assertThat(Files.readAllLines(Paths.get(file.group(1)))).contains("groups=accentué 日本");
-    Files.delete(Paths.get(file.group(1)));
+    return Paths.get(file.group(1));
   }
 
   @DataProvider
