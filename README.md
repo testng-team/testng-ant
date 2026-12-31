@@ -6,7 +6,7 @@ This repository houses the code related to TestNG Ant integration so as to help 
 
 | | Version |
 | --- | --- |
-| Ant | 1.8.0 or higher |
+| Ant | 1.10.0 or higher |
 | TestNG | 4.4.7 or higher, on the class path of the tests, with its dependencies. The class path of the task does not need it. |
 | Java for the task | 8 or higher |
 | Java for the tests | The one that your version of TestNG needs: 11 from TestNG 7.6.0, and 21 from TestNG 8. The attribute `jvm` of the task selects the JVM of the tests. |
@@ -18,7 +18,7 @@ With TestNG 8, you do not need `testng-cli` or `testng-cli-jcommander`.
 
 | Version | Tests in the CI | Support |
 | --- | --- | --- |
-| TestNG 7.13.0 | All the tests, on Linux and Windows. The jar also runs with Ant 1.8.0 and with Ant 1.10.18. | We fix the bugs. |
+| TestNG 7.13.0 | All the tests, on Linux and Windows. The jar also runs with Ant 1.10.0 and with Ant 1.10.18. | We fix the bugs. |
 | TestNG 8.0.0-beta2 | All the tests, on Linux and Windows | Experimental until the release of TestNG 8. We fix the bugs. |
 | Each older release since TestNG 4.4.7 | One build of Ant on Linux, which checks the main functions | Best effort. An attribute works only if this version of TestNG has the option for it. If not, the task reports a failure. |
 
@@ -48,7 +48,7 @@ With an older Java, the build skips them. The CI always runs them.
 ```bash
 ./mvnw package -DskipTests
 ./mvnw surefire:test failsafe:integration-test failsafe:verify -Dtestng.version=8.0.0-beta2   # on Java 21
-./mvnw failsafe:integration-test failsafe:verify -Dant.version=1.8.0
+./mvnw failsafe:integration-test failsafe:verify -Dant.version=1.10.0
 ```
 
 [src/it/versions.txt](src/it/versions.txt) lists the releases of TestNG that the CI tests, each with the last LTS of Java at the date of its release, and Java 8 at least. Add each new release of TestNG there. To run `src/it/build.xml` with them:
