@@ -30,7 +30,7 @@ jobs:
         with:
           java-version: '11'
           distribution: 'temurin'
-          server-id: central
+          server-id: central-portal
           server-username: NEXUS_USERNAME
           server-password: NEXUS_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
