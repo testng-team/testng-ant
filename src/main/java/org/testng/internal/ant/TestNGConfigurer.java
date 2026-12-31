@@ -16,60 +16,52 @@ final class TestNGConfigurer {
 
   private TestNGConfigurer() {}
 
-  static TestNG run(RunConfiguration configuration) {
-    TestNG testng = new TestNG();
-    // The first one: an exception of another listener must not hide the start of a suite.
-    testng.addListener(new CompletionReporter());
-    configure(testng, configuration);
-    testng.run();
-    return testng;
-  }
-
   static void configure(TestNG testng, RunConfiguration configuration) {
-    set(configuration.skipFailedInvocationCounts, testng::setSkipFailedInvocationCounts);
-    set(configuration.randomizeSuites, testng::setRandomizeSuites);
-    set(configuration.ignoreMissedTestNames, testng::setIgnoreMissedTestNames);
-    set(configuration.verbose, testng::setVerbose);
-    set(configuration.useDefaultListeners, testng::setUseDefaultListeners);
-    set(configuration.outputDirectory, testng::setOutputDirectory);
-    set(configuration.testJar, testng::setTestJar);
-    set(configuration.xmlPathInJar, testng::setXmlPathInJar);
-    set(configuration.groups, testng::setGroups);
-    set(configuration.excludedGroups, testng::setExcludedGroups);
+    // Null too: it keeps the value of each suite file. The default of TestNG is false, which replaces it.
+    testng.setSkipFailedInvocationCounts(configuration.getSkipFailedInvocationCounts());
+    set(configuration.getRandomizeSuites(), testng::setRandomizeSuites);
+    set(configuration.getIgnoreMissedTestNames(), testng::setIgnoreMissedTestNames);
+    set(configuration.getVerbose(), testng::setVerbose);
+    set(configuration.getUseDefaultListeners(), testng::setUseDefaultListeners);
+    set(configuration.getOutputDirectory(), testng::setOutputDirectory);
+    set(configuration.getTestJar(), testng::setTestJar);
+    set(configuration.getXmlPathInJar(), testng::setXmlPathInJar);
+    set(configuration.getGroups(), testng::setGroups);
+    set(configuration.getExcludedGroups(), testng::setExcludedGroups);
     set(
-        configuration.objectFactory,
+        configuration.getObjectFactory(),
         name -> testng.setObjectFactory(load(name, ITestObjectFactory.class)));
     set(
-        configuration.testRunnerFactory,
+        configuration.getTestRunnerFactory(),
         name -> testng.setTestRunnerFactoryClass(load(name, ITestRunnerFactory.class)));
-    set(configuration.parallel, value -> testng.setParallel(toParallelMode(value)));
+    set(configuration.getParallel(), value -> testng.setParallel(toParallelMode(value)));
     set(
-        configuration.configFailurePolicy,
+        configuration.getConfigFailurePolicy(),
         value -> testng.setConfigFailurePolicy(XmlSuite.FailurePolicy.getValidPolicy(value)));
-    set(configuration.threadCount, value -> testng.setThreadCount(toInt("threadCount", value)));
+    set(configuration.getThreadCount(), value -> testng.setThreadCount(toInt("threadCount", value)));
     set(
-        configuration.dataProviderThreadCount,
+        configuration.getDataProviderThreadCount(),
         value -> testng.setDataProviderThreadCount(toInt("dataProviderThreadCount", value)));
-    set(configuration.suiteThreadPoolSize, testng::setSuiteThreadPoolSize);
-    set(configuration.suiteName, testng::setDefaultSuiteName);
-    set(configuration.testName, testng::setDefaultTestName);
+    set(configuration.getSuiteThreadPoolSize(), testng::setSuiteThreadPoolSize);
+    set(configuration.getSuiteName(), testng::setDefaultSuiteName);
+    set(configuration.getTestName(), testng::setDefaultTestName);
 
-    if (!configuration.classes.isEmpty()) {
+    if (!configuration.getClasses().isEmpty()) {
       testng.setTestClasses(
-          configuration.classes.stream().map(TestNGConfigurer::loadClass).toArray(Class<?>[]::new));
+          configuration.getClasses().stream().map(TestNGConfigurer::loadClass).toArray(Class<?>[]::new));
     }
-    if (!configuration.listeners.isEmpty()) {
-      testng.setListenerClasses(loadListeners(configuration.listeners));
+    if (!configuration.getListeners().isEmpty()) {
+      testng.setListenerClasses(loadListeners(configuration.getListeners()));
     }
-    configuration.methodSelectors.forEach(selector -> addMethodSelector(testng, selector));
-    if (!configuration.testNames.isEmpty()) {
-      testng.setTestNames(configuration.testNames);
+    configuration.getMethodSelectors().forEach(selector -> addMethodSelector(testng, selector));
+    if (!configuration.getTestNames().isEmpty()) {
+      testng.setTestNames(configuration.getTestNames());
     }
-    if (!configuration.methods.isEmpty()) {
-      testng.setCommandLineMethods(configuration.methods);
+    if (!configuration.getMethods().isEmpty()) {
+      testng.setCommandLineMethods(configuration.getMethods());
     }
-    configuration.reporters.forEach(testng::addReporter);
-    testng.setTestSuites(configuration.suiteFiles);
+    configuration.getReporters().forEach(testng::addReporter);
+    testng.setTestSuites(configuration.getSuiteFiles());
   }
 
   private static <T> void set(T value, Consumer<T> setter) {
@@ -125,31 +117,12 @@ final class TestNGConfigurer {
     return result.asSubclass(type);
   }
 
-  /**
-   * Loads a class from its name. A subclass of the task can also give the path of its class file or
-   * source file.
-   */
-  static Class<?> loadClass(String nameOrFile) {
-    int extension = Math.max(nameOrFile.lastIndexOf(".class"), nameOrFile.lastIndexOf(".java"));
-    if (extension < 0 || !nameOrFile.substring(extension).matches("\\.(class|java)")) {
-      Class<?> result = findClass(nameOrFile);
-      if (result == null) {
-        throw new TestNGException("Cannot find class in classpath: " + nameOrFile);
-      }
-      return result;
+  private static Class<?> loadClass(String name) {
+    Class<?> result = findClass(name);
+    if (result == null) {
+      throw new TestNGException("Cannot find class in classpath: " + name);
     }
-    // The path does not say where the package starts, so try the shortest name first.
-    String path = nameOrFile.substring(0, extension);
-    String[] segments = path.split("[/\\\\]");
-    String name = "";
-    for (int i = segments.length - 1; i >= 0; i--) {
-      name = name.isEmpty() ? segments[i] : segments[i] + "." + name;
-      Class<?> result = findClass(name);
-      if (result != null) {
-        return result;
-      }
-    }
-    throw new TestNGException("Cannot load class from file: " + nameOrFile);
+    return result;
   }
 
   private static Class<?> findClass(String name) {

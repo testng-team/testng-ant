@@ -10,7 +10,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntSupplier;
 import org.testng.ITestListener;
 import org.testng.TestNG;
@@ -36,26 +35,7 @@ public final class TestNGLauncher {
   /** The system property with the path of the file that gets the status of the run. */
   public static final String STATUS_FILE = "testng.ant.status.file";
 
-  // The class of the listener gives these, because the command line of TestNG creates the instance from
-  // the name of the class: before 6.10, its command line has no other way to take a reporter. The task gives each run
-  // its own JVM or class loader, so each run has its own state.
-  private static volatile boolean completed;
-  private static final AtomicInteger STARTED_SUITES = new AtomicInteger();
-  private static final AtomicInteger FINISHED_SUITES = new AtomicInteger();
-
   private TestNGLauncher() {}
-
-  static void completed() {
-    completed = true;
-  }
-
-  static void startedSuite() {
-    STARTED_SUITES.incrementAndGet();
-  }
-
-  static void finishedSuite() {
-    FINISHED_SUITES.incrementAndGet();
-  }
 
   /**
    * Runs TestNG, writes the status to {@link #STATUS_FILE}, and exits with it.
@@ -76,7 +56,7 @@ public final class TestNGLauncher {
       try (Reader reader = Files.newBufferedReader(Paths.get(args[0]), StandardCharsets.UTF_8)) {
         properties.load(reader);
       }
-      status = runOrAbort(() -> runConfiguration(RunConfiguration.fromProperties(properties)));
+      status = runOrAbort(() -> runConfiguration(RunConfigurationCodec.decode(properties)));
     }
     if (statusFile != null) {
       Files.write(
@@ -86,7 +66,7 @@ public final class TestNGLauncher {
   }
 
   /**
-   * Runs TestNG in the JVM of Ant. It must be the only run of this class loader.
+   * Runs TestNG in the JVM of Ant.
    *
    * @param properties the properties of a {@link RunConfiguration}.
    * @return the status of the run, or {@link #ABORTED}.
@@ -95,7 +75,7 @@ public final class TestNGLauncher {
     return runOrAbort(
         () -> {
           checkThatAntIsSafe();
-          return runConfiguration(RunConfiguration.fromProperties(properties));
+          return runConfiguration(RunConfigurationCodec.decode(properties));
         });
   }
 
@@ -123,15 +103,20 @@ public final class TestNGLauncher {
     if (!hasAllSetters()) {
       return runArguments(CommandLine.write(configuration));
     }
-    TestNG testng = TestNGConfigurer.run(configuration);
-    return isCompleted() ? testng.getStatus() : ABORTED;
+    RunProgress progress = new RunProgress();
+    TestNG testng = new TestNG();
+    // The first one: an exception of another listener must not hide the start of a suite.
+    testng.addListener(new CompletionReporter(progress));
+    TestNGConfigurer.configure(testng, configuration);
+    testng.run();
+    return progress.isCompleted() ? testng.getStatus() : ABORTED;
   }
 
   /** TestNG 7 reads the arguments, so a subclass of the task can use all its options. */
   private static int runArguments(List<String> args) {
     Method privateMain = findPrivateMain();
     if (privateMain == null) {
-      return runConfiguration(CommandLine.read(args));
+      return runConfiguration(CommandLine.read(args, Thread.currentThread().getContextClassLoader()));
     }
     boolean reporter = hasReporter();
     // Only the name: the class of the reporter cannot be loaded before TestNG 4.6.
@@ -147,8 +132,9 @@ public final class TestNGLauncher {
     }
     TestNG testng = runCommandLine(privateMain, arguments);
     // The status does not tell: before 7.13, it is the one of a run without tests.
+    RunProgress progress = RunProgress.COMMAND_LINE;
     boolean isCompleted =
-        reporter ? isCompleted() : FINISHED_SUITES.get() >= countSuites(args);
+        reporter ? progress.isCompleted() : progress.getFinishedSuites() >= countSuites(args);
     return isCompleted ? testng.getStatus() : ABORTED;
   }
 
@@ -178,11 +164,6 @@ public final class TestNGLauncher {
     } catch (NoSuchMethodException e) {
       return false;
     }
-  }
-
-  // TestNG 5.14 also makes the reports when an exception stopped the thread of a suite.
-  private static boolean isCompleted() {
-    return completed && STARTED_SUITES.get() == FINISHED_SUITES.get();
   }
 
   private static void removeOption(List<String> arguments, String name) {

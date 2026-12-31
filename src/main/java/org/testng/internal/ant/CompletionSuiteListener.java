@@ -14,6 +14,6 @@ public final class CompletionSuiteListener implements ISuiteListener {
 
   @Override
   public void onFinish(ISuite suite) {
-    TestNGLauncher.finishedSuite();
+    RunProgress.COMMAND_LINE.finishSuite();
   }
 }

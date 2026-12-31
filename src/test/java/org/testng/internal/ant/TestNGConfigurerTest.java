@@ -1,13 +1,11 @@
 package org.testng.internal.ant;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Collections;
 import java.util.function.Consumer;
 import org.testng.TestNG;
 import org.testng.TestNGException;
-import org.testng.ant.SimpleSample;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
@@ -17,16 +15,16 @@ public class TestNGConfigurerTest {
   @DataProvider
   public Object[][] wrongValues() {
     return new Object[][] {
-      wrong(configuration -> configuration.threadCount = "many", "threadCount needs a number: many"),
-      wrong(configuration -> configuration.parallel = "everything", "everything"),
-      wrong(configuration -> configuration.objectFactory = "java.lang.String", "java.lang.String"),
+      wrong(configuration -> configuration.setThreadCount("many"), "threadCount needs a number: many"),
+      wrong(configuration -> configuration.setParallel("everything"), "everything"),
+      wrong(configuration -> configuration.setObjectFactory("java.lang.String"), "java.lang.String"),
       wrong(
           configuration ->
-              configuration.methodSelectors = Collections.singletonList("org.example.NoPriority"),
+              configuration.setMethodSelectors(Collections.singletonList("org.example.NoPriority")),
           "org.example.NoPriority"),
       wrong(
           configuration ->
-              configuration.classes = Collections.singletonList("/tmp/a, b/Missing.class"),
+              configuration.setClasses(Collections.singletonList("/tmp/a, b/Missing.class")),
           "/tmp/a, b/Missing.class"),
     };
   }
@@ -45,12 +43,13 @@ public class TestNGConfigurerTest {
   }
 
   @Test
-  public void loadsAClassFromItsNameOrItsFile() {
-    assertThat(TestNGConfigurer.loadClass("org.testng.ant.SimpleSample"))
-        .isEqualTo(SimpleSample.class);
-    assertThat(TestNGConfigurer.loadClass("src/test/java/org/testng/ant/SimpleSample.java"))
-        .isEqualTo(SimpleSample.class);
-    assertThat(TestNGConfigurer.loadClass("C:\\build\\org\\testng\\ant\\SimpleSample.class"))
-        .isEqualTo(SimpleSample.class);
+  public void doesNotTakeAnotherClassForAFile() {
+    // The task gives the path when the class path has no class for the file.
+    RunConfiguration configuration = new RunConfiguration();
+    String file = "/other/org/testng/ant/SimpleSample.class";
+    configuration.setClasses(Collections.singletonList(file));
+    assertThatThrownBy(() -> TestNGConfigurer.configure(new TestNG(false), configuration))
+        .isInstanceOf(TestNGException.class)
+        .hasMessageContaining(file);
   }
 }

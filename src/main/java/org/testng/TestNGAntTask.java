@@ -17,7 +17,9 @@ import org.apache.tools.ant.types.selectors.FilenameSelector;
 import org.testng.internal.ant.AntReporterConfig;
 import org.testng.internal.ant.ClassNames;
 import org.testng.internal.ant.CommandLine;
+import org.testng.internal.ant.NameList;
 import org.testng.internal.ant.RunConfiguration;
+import org.testng.internal.ant.RunConfigurationCodec;
 import org.testng.internal.ant.TestNGLauncher;
 
 import java.io.File;
@@ -519,7 +521,7 @@ public class TestNGAntTask extends Task {
       actOnResult(
           hasOwnArguments()
               ? runInThisJvm(List.class, createArguments())
-              : runInThisJvm(Properties.class, createConfiguration().toProperties()),
+              : runInThisJvm(Properties.class, RunConfigurationCodec.encode(createConfiguration())),
           false);
       return;
     }
@@ -570,7 +572,7 @@ public class TestNGAntTask extends Task {
   }
 
   private void writeConfiguration(File file) {
-    Properties properties = createConfiguration().toProperties();
+    Properties properties = RunConfigurationCodec.encode(createConfiguration());
     dump(file, new TreeMap<>(properties).entrySet());
     try (Writer writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
       properties.store(writer, null);
@@ -696,43 +698,46 @@ public class TestNGAntTask extends Task {
 
   private RunConfiguration createConfiguration() {
     RunConfiguration configuration = new RunConfiguration();
-    configuration.skipFailedInvocationCounts = m_skipFailedInvocationCounts;
-    configuration.verbose = m_verbose;
+    configuration.setSkipFailedInvocationCounts(m_skipFailedInvocationCounts);
+    configuration.setVerbose(m_verbose);
     if (m_useDefaultListeners != null) {
-      configuration.useDefaultListeners = "yes".equalsIgnoreCase(m_useDefaultListeners)
-              || "true".equalsIgnoreCase(m_useDefaultListeners);
+      configuration.setUseDefaultListeners(
+          "yes".equalsIgnoreCase(m_useDefaultListeners)
+              || "true".equalsIgnoreCase(m_useDefaultListeners));
     }
-    configuration.outputDirectory = createOutputDir();
+    configuration.setOutputDirectory(createOutputDir());
     if (m_testjar != null && m_testjar.isFile()) {
-      configuration.testJar = m_testjar.getAbsolutePath();
+      configuration.setTestJar(m_testjar.getAbsolutePath());
     }
-    configuration.xmlPathInJar = m_xmlPathInJar;
-    configuration.groups = blankToNull(m_includedGroups);
-    configuration.excludedGroups = blankToNull(m_excludedGroups);
-    configuration.classes = getClassNames();
-    configuration.listeners = m_listeners.stream()
-            .flatMap(listener -> CommandLine.split(listener, "[,;]").stream())
-            .collect(Collectors.toList());
-    configuration.methodSelectors = m_methodselectors;
-    configuration.objectFactory = m_objectFactory;
-    configuration.testRunnerFactory = m_testRunnerFactory;
-    configuration.parallel = m_parallelMode;
-    configuration.configFailurePolicy = m_configFailurePolicy;
-    configuration.randomizeSuites = m_randomizeSuites;
-    configuration.threadCount = m_threadCount;
-    configuration.dataProviderThreadCount = m_dataproviderthreadCount;
-    configuration.suiteThreadPoolSize = m_suiteThreadPoolSize;
-    configuration.suiteName = blankToNull(m_suiteName);
-    configuration.testName = blankToNull(m_testName);
+    configuration.setXmlPathInJar(m_xmlPathInJar);
+    configuration.setGroups(blankToNull(m_includedGroups));
+    configuration.setExcludedGroups(blankToNull(m_excludedGroups));
+    configuration.setClasses(getClassNames());
+    configuration.setListeners(
+        m_listeners.stream()
+            .flatMap(listener -> NameList.split(listener, "[,;]").stream())
+            .collect(Collectors.toList()));
+    configuration.setMethodSelectors(m_methodselectors);
+    configuration.setObjectFactory(m_objectFactory);
+    configuration.setTestRunnerFactory(m_testRunnerFactory);
+    configuration.setParallel(m_parallelMode);
+    configuration.setConfigFailurePolicy(m_configFailurePolicy);
+    configuration.setRandomizeSuites(m_randomizeSuites);
+    configuration.setThreadCount(m_threadCount);
+    configuration.setDataProviderThreadCount(m_dataproviderthreadCount);
+    configuration.setSuiteThreadPoolSize(m_suiteThreadPoolSize);
+    configuration.setSuiteName(blankToNull(m_suiteName));
+    configuration.setTestName(blankToNull(m_testName));
     if (m_testNames != null) {
-      configuration.testNames = CommandLine.split(m_testNames, ",");
+      configuration.setTestNames(NameList.split(m_testNames, ","));
     }
-    configuration.ignoreMissedTestNames = m_ignoreMissedTestNames;
+    configuration.setIgnoreMissedTestNames(m_ignoreMissedTestNames);
     if (m_methods != null) {
-      configuration.methods = CommandLine.split(m_methods, ",");
+      configuration.setMethods(NameList.split(m_methods, ","));
     }
-    configuration.reporters = reporterConfigs.stream().map(AntReporterConfig::serialize).collect(Collectors.toList());
-    configuration.suiteFiles = getSuiteFileNames();
+    configuration.setReporters(
+        reporterConfigs.stream().map(AntReporterConfig::serialize).collect(Collectors.toList()));
+    configuration.setSuiteFiles(getSuiteFileNames());
     return configuration;
   }
 

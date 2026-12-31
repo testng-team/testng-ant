@@ -104,6 +104,11 @@
             <xmlfileset dir="src/test/resources/ant" includes="failed-invocations.xml"/>
         </run>
     </target>
+    <target name="failed-invocations-of-the-task">
+        <run haltonfailure="false" forkjvm="${fork}" skipfailedinvocationcounts="false">
+            <xmlfileset dir="src/test/resources/ant" includes="skip-failed-invocations.xml"/>
+        </run>
+    </target>
     <target name="failed-invocations">
         <run haltonfailure="false" forkjvm="${fork}">
             <xmlfileset dir="src/test/resources/ant" includes="failed-invocations.xml"/>

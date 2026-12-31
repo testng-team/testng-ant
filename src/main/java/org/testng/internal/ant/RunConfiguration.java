@@ -1,141 +1,263 @@
 package org.testng.internal.ant;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Properties;
-import java.util.Set;
-import java.util.TreeSet;
 
 /**
- * What the task asks TestNG to run. A field is null, or an empty list, when the task does not set it.
+ * What the task asks TestNG to run. A value is null, or an empty list, when the task does not set
+ * it.
  *
- * <p>The task and its launcher can be in different JVMs or class loaders, so {@link #toProperties()}
- * gives the configuration as a type of the JDK. To add an option, add a field here, and use it in
- * {@link TestNGConfigurer} and {@link CommandLine}.
+ * <p>To add an option, add it here, in {@link RunConfigurationCodec}, in {@link TestNGConfigurer}
+ * and in {@link CommandLine}.
  */
 public final class RunConfiguration {
 
-  public Boolean skipFailedInvocationCounts;
-  public Integer verbose;
-  public Boolean useDefaultListeners;
-  public String outputDirectory;
-  public String testJar;
-  public String xmlPathInJar;
+  private Boolean skipFailedInvocationCounts;
+  private Integer verbose;
+  private Boolean useDefaultListeners;
+  private String outputDirectory;
+  private String testJar;
+  private String xmlPathInJar;
+  private String groups;
+  private String excludedGroups;
+  private List<String> classes = Collections.emptyList();
+  private List<String> listeners = Collections.emptyList();
+  private List<String> methodSelectors = Collections.emptyList();
+  private String objectFactory;
+  private String testRunnerFactory;
+  private String parallel;
+  private String configFailurePolicy;
+  private Boolean randomizeSuites;
+  private String threadCount;
+  private String dataProviderThreadCount;
+  private Integer suiteThreadPoolSize;
+  private String suiteName;
+  private String testName;
+  private List<String> testNames = Collections.emptyList();
+  private Boolean ignoreMissedTestNames;
+  private List<String> methods = Collections.emptyList();
+  private List<String> reporters = Collections.emptyList();
+  private List<String> suiteFiles = Collections.emptyList();
+
+  /** Null keeps the value of each suite file. False replaces it, as true does. */
+  public Boolean getSkipFailedInvocationCounts() {
+    return skipFailedInvocationCounts;
+  }
+
+  public void setSkipFailedInvocationCounts(Boolean skipFailedInvocationCounts) {
+    this.skipFailedInvocationCounts = skipFailedInvocationCounts;
+  }
+
+  public Integer getVerbose() {
+    return verbose;
+  }
+
+  public void setVerbose(Integer verbose) {
+    this.verbose = verbose;
+  }
+
+  public Boolean getUseDefaultListeners() {
+    return useDefaultListeners;
+  }
+
+  public void setUseDefaultListeners(Boolean useDefaultListeners) {
+    this.useDefaultListeners = useDefaultListeners;
+  }
+
+  public String getOutputDirectory() {
+    return outputDirectory;
+  }
+
+  public void setOutputDirectory(String outputDirectory) {
+    this.outputDirectory = outputDirectory;
+  }
+
+  public String getTestJar() {
+    return testJar;
+  }
+
+  public void setTestJar(String testJar) {
+    this.testJar = testJar;
+  }
+
+  public String getXmlPathInJar() {
+    return xmlPathInJar;
+  }
+
+  public void setXmlPathInJar(String xmlPathInJar) {
+    this.xmlPathInJar = xmlPathInJar;
+  }
 
   /** Separated by commas, as in the public API of TestNG. */
-  public String groups;
+  public String getGroups() {
+    return groups;
+  }
+
+  public void setGroups(String groups) {
+    this.groups = groups;
+  }
 
   /** Separated by commas, as in the public API of TestNG. */
-  public String excludedGroups;
+  public String getExcludedGroups() {
+    return excludedGroups;
+  }
+
+  public void setExcludedGroups(String excludedGroups) {
+    this.excludedGroups = excludedGroups;
+  }
 
   /** The names of the classes, or the paths of those that the task did not find. */
-  public List<String> classes = new ArrayList<>();
+  public List<String> getClasses() {
+    return classes;
+  }
 
-  public List<String> listeners = new ArrayList<>();
-  public List<String> methodSelectors = new ArrayList<>();
-  public String objectFactory;
-  public String testRunnerFactory;
-  public String parallel;
-  public String configFailurePolicy;
-  public Boolean randomizeSuites;
+  public void setClasses(List<String> classes) {
+    this.classes = copy(classes);
+  }
+
+  public List<String> getListeners() {
+    return listeners;
+  }
+
+  public void setListeners(List<String> listeners) {
+    this.listeners = copy(listeners);
+  }
+
+  /** Each one with its priority, for example {@code org.example.Selector:1}. */
+  public List<String> getMethodSelectors() {
+    return methodSelectors;
+  }
+
+  public void setMethodSelectors(List<String> methodSelectors) {
+    this.methodSelectors = copy(methodSelectors);
+  }
+
+  public String getObjectFactory() {
+    return objectFactory;
+  }
+
+  public void setObjectFactory(String objectFactory) {
+    this.objectFactory = objectFactory;
+  }
+
+  public String getTestRunnerFactory() {
+    return testRunnerFactory;
+  }
+
+  public void setTestRunnerFactory(String testRunnerFactory) {
+    this.testRunnerFactory = testRunnerFactory;
+  }
+
+  public String getParallel() {
+    return parallel;
+  }
+
+  public void setParallel(String parallel) {
+    this.parallel = parallel;
+  }
+
+  public String getConfigFailurePolicy() {
+    return configFailurePolicy;
+  }
+
+  public void setConfigFailurePolicy(String configFailurePolicy) {
+    this.configFailurePolicy = configFailurePolicy;
+  }
+
+  public Boolean getRandomizeSuites() {
+    return randomizeSuites;
+  }
+
+  public void setRandomizeSuites(Boolean randomizeSuites) {
+    this.randomizeSuites = randomizeSuites;
+  }
 
   /** The value of the attribute. The launcher reads the number, so a wrong one is a failed run. */
-  public String threadCount;
+  public String getThreadCount() {
+    return threadCount;
+  }
 
-  /** See {@link #threadCount}. */
-  public String dataProviderThreadCount;
+  public void setThreadCount(String threadCount) {
+    this.threadCount = threadCount;
+  }
 
-  public Integer suiteThreadPoolSize;
-  public String suiteName;
-  public String testName;
-  public List<String> testNames = new ArrayList<>();
-  public Boolean ignoreMissedTestNames;
-  public List<String> methods = new ArrayList<>();
+  /** See {@link #getThreadCount()}. */
+  public String getDataProviderThreadCount() {
+    return dataProviderThreadCount;
+  }
+
+  public void setDataProviderThreadCount(String dataProviderThreadCount) {
+    this.dataProviderThreadCount = dataProviderThreadCount;
+  }
+
+  public Integer getSuiteThreadPoolSize() {
+    return suiteThreadPoolSize;
+  }
+
+  public void setSuiteThreadPoolSize(Integer suiteThreadPoolSize) {
+    this.suiteThreadPoolSize = suiteThreadPoolSize;
+  }
+
+  public String getSuiteName() {
+    return suiteName;
+  }
+
+  public void setSuiteName(String suiteName) {
+    this.suiteName = suiteName;
+  }
+
+  public String getTestName() {
+    return testName;
+  }
+
+  public void setTestName(String testName) {
+    this.testName = testName;
+  }
+
+  public List<String> getTestNames() {
+    return testNames;
+  }
+
+  public void setTestNames(List<String> testNames) {
+    this.testNames = copy(testNames);
+  }
+
+  public Boolean getIgnoreMissedTestNames() {
+    return ignoreMissedTestNames;
+  }
+
+  public void setIgnoreMissedTestNames(Boolean ignoreMissedTestNames) {
+    this.ignoreMissedTestNames = ignoreMissedTestNames;
+  }
+
+  public List<String> getMethods() {
+    return methods;
+  }
+
+  public void setMethods(List<String> methods) {
+    this.methods = copy(methods);
+  }
 
   /** Each one as TestNG reads it, for example {@code org.example.Reporter:property=value}. */
-  public List<String> reporters = new ArrayList<>();
+  public List<String> getReporters() {
+    return reporters;
+  }
+
+  public void setReporters(List<String> reporters) {
+    this.reporters = copy(reporters);
+  }
 
   /** The paths of the suite files. */
-  public List<String> suiteFiles = new ArrayList<>();
-
-  /** Returns a property for each value, and one with an index for each element of a list. */
-  public Properties toProperties() {
-    Properties properties = new Properties();
-    for (Field field : RunConfiguration.class.getFields()) {
-      if (field.getType() == List.class) {
-        int index = 0;
-        for (String element : getList(field)) {
-          properties.setProperty(field.getName() + "." + index++, element);
-        }
-      } else if (get(field) != null) {
-        properties.setProperty(field.getName(), get(field).toString());
-      }
-    }
-    return properties;
+  public List<String> getSuiteFiles() {
+    return suiteFiles;
   }
 
-  /**
-   * Reads the result of {@link #toProperties()}.
-   *
-   * @throws IllegalArgumentException if a property is not one of a configuration.
-   */
-  public static RunConfiguration fromProperties(Properties properties) {
-    RunConfiguration configuration = new RunConfiguration();
-    Set<String> unknown = new TreeSet<>(properties.stringPropertyNames());
-    for (Field field : RunConfiguration.class.getFields()) {
-      if (field.getType() == List.class) {
-        List<String> values = configuration.getList(field);
-        while (unknown.remove(field.getName() + "." + values.size())) {
-          values.add(properties.getProperty(field.getName() + "." + values.size()));
-        }
-      } else if (unknown.remove(field.getName())) {
-        configuration.set(field, properties.getProperty(field.getName()));
-      }
-    }
-    if (!unknown.isEmpty()) {
-      throw new IllegalArgumentException("Unknown properties in the configuration: " + unknown);
-    }
-    return configuration;
+  public void setSuiteFiles(List<String> suiteFiles) {
+    this.suiteFiles = copy(suiteFiles);
   }
 
-  static Field field(String name) {
-    try {
-      return RunConfiguration.class.getField(name);
-    } catch (NoSuchFieldException e) {
-      throw new IllegalArgumentException(e);
-    }
-  }
-
-  Object get(Field field) {
-    try {
-      return field.get(this);
-    } catch (IllegalAccessException e) {
-      throw new IllegalStateException(e);
-    }
-  }
-
-  @SuppressWarnings("unchecked") // Each list has strings.
-  List<String> getList(Field field) {
-    return (List<String>) get(field);
-  }
-
-  /** Sets a field that is not a list from the text of its value. */
-  void set(Field field, String text) {
-    Object value = text;
-    if (field.getType() == Boolean.class) {
-      value = Boolean.valueOf(text);
-    } else if (field.getType() == Integer.class) {
-      try {
-        value = Integer.valueOf(text.trim());
-      } catch (NumberFormatException e) {
-        throw new IllegalArgumentException(field.getName() + " needs a number: " + text);
-      }
-    }
-    try {
-      field.set(this, value);
-    } catch (IllegalAccessException e) {
-      throw new IllegalStateException(e);
-    }
+  private static List<String> copy(List<String> values) {
+    return Collections.unmodifiableList(new ArrayList<>(values));
   }
 }

@@ -236,6 +236,14 @@ public class AntOptionsTest extends AntBuildTest {
   }
 
   @Test(dataProvider = "forks")
+  public void acceptsTheOtherNameOfTheLogInASubclass(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("options", "2 -verbose passes -groups");
+    build.run("subclass");
+    assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
+  }
+
+  @Test(dataProvider = "forks")
   public void doesNotIgnoreAnUnknownArgumentOfASubclass(String fork) {
     build.setProperty("fork", fork);
     build.setProperty("options", "value -unknown");

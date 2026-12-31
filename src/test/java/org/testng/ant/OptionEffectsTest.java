@@ -66,6 +66,8 @@ public class OptionEffectsTest extends AntBuildTest {
       {"skip-failed-invocations-of-the-suite", "false", 1},
       {"skip-failed-invocations-of-the-task", "true", 1},
       {"skip-failed-invocations-of-the-task", "false", 1},
+      {"failed-invocations-of-the-task", "true", 3},
+      {"failed-invocations-of-the-task", "false", 3},
       {"failed-invocations", "true", 3},
       {"failed-invocations", "false", 3},
     };

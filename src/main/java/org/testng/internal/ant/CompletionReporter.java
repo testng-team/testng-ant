@@ -7,27 +7,35 @@ import org.testng.ISuiteListener;
 import org.testng.xml.XmlSuite;
 
 /**
- * Tells {@link TestNGLauncher} that TestNG reached the reports, the last step of a run, and which
+ * Tells a {@link RunProgress} that TestNG reached the reports, the last step of a run, and which
  * suites it started and finished.
- *
- * <p>TestNG creates the instance from the name of the class: before 6.10, its command line has no
- * other way to take a reporter.
  */
 public final class CompletionReporter implements IReporter, ISuiteListener {
 
+  private final RunProgress progress;
+
+  /** For the command line of TestNG. */
+  public CompletionReporter() {
+    this(RunProgress.COMMAND_LINE);
+  }
+
+  CompletionReporter(RunProgress progress) {
+    this.progress = progress;
+  }
+
   @Override
   public void onStart(ISuite suite) {
-    TestNGLauncher.startedSuite();
+    progress.startSuite();
   }
 
   @Override
   public void onFinish(ISuite suite) {
-    TestNGLauncher.finishedSuite();
+    progress.finishSuite();
   }
 
   @Override
   public void generateReport(
       List<XmlSuite> xmlSuites, List<ISuite> suites, String outputDirectory) {
-    TestNGLauncher.completed();
+    progress.report();
   }
 }
