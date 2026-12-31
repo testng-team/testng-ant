@@ -8,6 +8,7 @@ import org.testng.annotations.Test;
 public class RunProgressTest {
 
   @Test
+  @SuppressWarnings("NullAway") // The reporter does not read the suite.
   public void keepsTheRunsApart() {
     RunProgress first = new RunProgress();
     RunProgress second = new RunProgress();

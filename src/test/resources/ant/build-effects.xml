@@ -24,6 +24,15 @@
         </run>
     </target>
 
+    <target name="reporter-with-empty-value">
+        <run classfilesetref="outcomes" groups="passes">
+            <reporter classname="${samples}.effects.LabelReporter">
+                <property name="label" value=""/>
+                <property name="enabled" value="true"/>
+            </reporter>
+        </run>
+    </target>
+
     <target name="test-jar">
         <jar destfile="${output}/tests.jar">
             <zipfileset file="src/test/resources/ant/suite.xml" fullpath="suites/in-jar.xml"/>

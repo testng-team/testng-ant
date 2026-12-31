@@ -25,6 +25,7 @@ abstract class AntBuildTest {
 
   /** The log of a failed test goes to {@code target/ant-logs}. */
   @AfterMethod(alwaysRun = true)
+  @SuppressWarnings("NullAway") // There is no build between two tests, or if createBuild failed.
   public void deleteBuild(ITestResult result) throws IOException {
     if (build == null) {
       return;

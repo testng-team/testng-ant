@@ -1,5 +1,7 @@
 package org.testng.ant.samples;
 
+import java.util.Objects;
+import org.testng.ITestContext;
 import org.testng.ITestListener;
 import org.testng.ITestResult;
 
@@ -27,6 +29,7 @@ public class PrintingListener implements ITestListener {
   }
 
   private static void print(ITestResult result, String status) {
+    ITestContext context = Objects.requireNonNull(result.getTestContext());
     System.out.println(
         "result "
             + result.getTestClass().getRealClass().getSimpleName()
@@ -35,9 +38,9 @@ public class PrintingListener implements ITestListener {
             + " "
             + status
             + " in "
-            + result.getTestContext().getSuite().getName()
+            + context.getSuite().getName()
             + "/"
-            + result.getTestContext().getName()
+            + context.getName()
             + ";");
   }
 }

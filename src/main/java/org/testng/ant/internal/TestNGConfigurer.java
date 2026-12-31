@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
 import org.testng.ITestNGListener;
 import org.testng.ITestObjectFactory;
 import org.testng.ITestRunnerFactory;
@@ -11,7 +12,10 @@ import org.testng.TestNG;
 import org.testng.TestNGException;
 import org.testng.xml.XmlSuite;
 
-/** Gives a configuration to TestNG through its public setters. TestNG 7.13 is the first with all of them. */
+/**
+ * Gives a configuration to TestNG through its public setters. TestNG 7.13 is the first with all of
+ * them.
+ */
 final class TestNGConfigurer {
 
   private TestNGConfigurer() {}
@@ -26,7 +30,8 @@ final class TestNGConfigurer {
   }
 
   static void configure(TestNG testng, RunConfiguration configuration) {
-    // Null too: it keeps the value of each suite file. The default of TestNG is false, which replaces it.
+    // Null too: it keeps the value of each suite file. The default of TestNG is false, which
+    // replaces it.
     testng.setSkipFailedInvocationCounts(configuration.getSkipFailedInvocationCounts());
     set(configuration.getRandomizeSuites(), testng::setRandomizeSuites);
     set(configuration.getIgnoreMissedTestNames(), testng::setIgnoreMissedTestNames);
@@ -47,7 +52,9 @@ final class TestNGConfigurer {
     set(
         configuration.getConfigFailurePolicy(),
         value -> testng.setConfigFailurePolicy(XmlSuite.FailurePolicy.getValidPolicy(value)));
-    set(configuration.getThreadCount(), value -> testng.setThreadCount(toInt("threadCount", value)));
+    set(
+        configuration.getThreadCount(),
+        value -> testng.setThreadCount(toInt("threadCount", value)));
     set(
         configuration.getDataProviderThreadCount(),
         value -> testng.setDataProviderThreadCount(toInt("dataProviderThreadCount", value)));
@@ -57,7 +64,9 @@ final class TestNGConfigurer {
 
     if (!configuration.getClasses().isEmpty()) {
       testng.setTestClasses(
-          configuration.getClasses().stream().map(TestNGConfigurer::loadClass).toArray(Class<?>[]::new));
+          configuration.getClasses().stream()
+              .map(TestNGConfigurer::loadClass)
+              .toArray(Class<?>[]::new));
     }
     if (!configuration.getListeners().isEmpty()) {
       testng.setListenerClasses(loadListeners(configuration.getListeners()));
@@ -73,7 +82,7 @@ final class TestNGConfigurer {
     testng.setTestSuites(configuration.getSuiteFiles());
   }
 
-  private static <T> void set(T value, Consumer<T> setter) {
+  private static <T> void set(@Nullable T value, Consumer<T> setter) {
     if (value != null) {
       setter.accept(value);
     }
@@ -120,8 +129,7 @@ final class TestNGConfigurer {
   private static <T> Class<? extends T> load(String name, Class<T> type) {
     Class<?> result = loadClass(name);
     if (!type.isAssignableFrom(result)) {
-      throw new TestNGException(
-          "This class is not a " + type.getName() + ": " + name);
+      throw new TestNGException("This class is not a " + type.getName() + ": " + name);
     }
     return result.asSubclass(type);
   }
@@ -134,7 +142,7 @@ final class TestNGConfigurer {
     return result;
   }
 
-  private static Class<?> findClass(String name) {
+  private static @Nullable Class<?> findClass(String name) {
     ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
     if (contextClassLoader != null) {
       try {

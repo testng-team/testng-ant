@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.function.IntSupplier;
+import org.jspecify.annotations.Nullable;
 import org.testng.ITestListener;
 import org.testng.TestNG;
 import org.testng.TestNGException;
@@ -22,7 +23,8 @@ import org.testng.TestNGException;
  * older versions do not have all the setters, so {@link CommandLine} writes the arguments of their
  * command line. TestNG 8 has no command line in {@code testng.jar}.
  *
- * <p>This class must link with each version, so it calls by reflection what some of them do not have.
+ * <p>This class must link with each version, so it calls by reflection what some of them do not
+ * have.
  */
 public final class TestNGLauncher {
 
@@ -40,8 +42,8 @@ public final class TestNGLauncher {
   /**
    * Runs TestNG, writes the status to {@link #STATUS_FILE}, and exits with it.
    *
-   * @param args the path of a file with the properties of a {@link RunConfiguration}, or {@code @} and
-   *     the path of a file with one argument on each line. Both are in UTF-8.
+   * @param args the path of a file with the properties of a {@link RunConfiguration}, or {@code @}
+   *     and the path of a file with one argument on each line. Both are in UTF-8.
    */
   public static void main(String[] args) throws IOException {
     // Read it first: a test can change the system properties.
@@ -72,20 +74,18 @@ public final class TestNGLauncher {
    * @return the status of the run, or {@link #ABORTED}.
    */
   public static int run(Properties properties) {
-    return runOrAbort(
-        () -> {
-          checkThatAntIsSafe();
-          return runConfiguration(RunConfigurationCodec.decode(properties));
-        });
+    return runOrAbort(() -> {
+      checkThatAntIsSafe();
+      return runConfiguration(RunConfigurationCodec.decode(properties));
+    });
   }
 
   /** Like {@link #run(Properties)}, with the arguments of a subclass of the task. */
   public static int run(List<String> args) {
-    return runOrAbort(
-        () -> {
-          checkThatAntIsSafe();
-          return runArguments(args);
-        });
+    return runOrAbort(() -> {
+      checkThatAntIsSafe();
+      return runArguments(args);
+    });
   }
 
   private static int runOrAbort(IntSupplier run) {
@@ -112,7 +112,8 @@ public final class TestNGLauncher {
   private static int runArguments(List<String> args) {
     Method privateMain = findPrivateMain();
     if (privateMain == null) {
-      return runConfiguration(CommandLine.read(args, Thread.currentThread().getContextClassLoader()));
+      return runConfiguration(
+          CommandLine.read(args, Thread.currentThread().getContextClassLoader()));
     }
     boolean reporter = hasReporter();
     // Only the name: the class of the reporter cannot be loaded before TestNG 4.6.
@@ -203,7 +204,7 @@ public final class TestNGLauncher {
     return result;
   }
 
-  private static Method findPrivateMain() {
+  private static @Nullable Method findPrivateMain() {
     try {
       return TestNG.class.getMethod("privateMain", String[].class, ITestListener.class);
     } catch (NoSuchMethodException e) {
@@ -222,7 +223,7 @@ public final class TestNGLauncher {
       if (cause instanceof Error) {
         throw (Error) cause;
       }
-      throw new TestNGException(cause);
+      throw new TestNGException(cause == null ? e : cause);
     } catch (IllegalAccessException e) {
       throw new TestNGException(e);
     }

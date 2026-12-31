@@ -3,6 +3,7 @@ package org.testng.ant.internal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the task asks TestNG to run. A value is null, or an empty list, when the task does not set
@@ -13,97 +14,97 @@ import java.util.List;
  */
 public final class RunConfiguration {
 
-  private Boolean skipFailedInvocationCounts;
-  private Integer verbose;
-  private Boolean useDefaultListeners;
-  private String outputDirectory;
-  private String testJar;
-  private String xmlPathInJar;
-  private String groups;
-  private String excludedGroups;
+  private @Nullable Boolean skipFailedInvocationCounts;
+  private @Nullable Integer verbose;
+  private @Nullable Boolean useDefaultListeners;
+  private @Nullable String outputDirectory;
+  private @Nullable String testJar;
+  private @Nullable String xmlPathInJar;
+  private @Nullable String groups;
+  private @Nullable String excludedGroups;
   private List<String> classes = Collections.emptyList();
   private List<String> listeners = Collections.emptyList();
   private List<String> methodSelectors = Collections.emptyList();
-  private String objectFactory;
-  private String testRunnerFactory;
-  private String parallel;
-  private String configFailurePolicy;
-  private Boolean randomizeSuites;
-  private String threadCount;
-  private String dataProviderThreadCount;
-  private Integer suiteThreadPoolSize;
-  private String suiteName;
-  private String testName;
+  private @Nullable String objectFactory;
+  private @Nullable String testRunnerFactory;
+  private @Nullable String parallel;
+  private @Nullable String configFailurePolicy;
+  private @Nullable Boolean randomizeSuites;
+  private @Nullable String threadCount;
+  private @Nullable String dataProviderThreadCount;
+  private @Nullable Integer suiteThreadPoolSize;
+  private @Nullable String suiteName;
+  private @Nullable String testName;
   private List<String> testNames = Collections.emptyList();
-  private Boolean ignoreMissedTestNames;
+  private @Nullable Boolean ignoreMissedTestNames;
   private List<String> methods = Collections.emptyList();
   private List<String> reporters = Collections.emptyList();
   private List<String> suiteFiles = Collections.emptyList();
 
   /** Null keeps the value of each suite file. False replaces it, as true does. */
-  public Boolean getSkipFailedInvocationCounts() {
+  public @Nullable Boolean getSkipFailedInvocationCounts() {
     return skipFailedInvocationCounts;
   }
 
-  public void setSkipFailedInvocationCounts(Boolean skipFailedInvocationCounts) {
+  public void setSkipFailedInvocationCounts(@Nullable Boolean skipFailedInvocationCounts) {
     this.skipFailedInvocationCounts = skipFailedInvocationCounts;
   }
 
-  public Integer getVerbose() {
+  public @Nullable Integer getVerbose() {
     return verbose;
   }
 
-  public void setVerbose(Integer verbose) {
+  public void setVerbose(@Nullable Integer verbose) {
     this.verbose = verbose;
   }
 
-  public Boolean getUseDefaultListeners() {
+  public @Nullable Boolean getUseDefaultListeners() {
     return useDefaultListeners;
   }
 
-  public void setUseDefaultListeners(Boolean useDefaultListeners) {
+  public void setUseDefaultListeners(@Nullable Boolean useDefaultListeners) {
     this.useDefaultListeners = useDefaultListeners;
   }
 
-  public String getOutputDirectory() {
+  public @Nullable String getOutputDirectory() {
     return outputDirectory;
   }
 
-  public void setOutputDirectory(String outputDirectory) {
+  public void setOutputDirectory(@Nullable String outputDirectory) {
     this.outputDirectory = outputDirectory;
   }
 
-  public String getTestJar() {
+  public @Nullable String getTestJar() {
     return testJar;
   }
 
-  public void setTestJar(String testJar) {
+  public void setTestJar(@Nullable String testJar) {
     this.testJar = testJar;
   }
 
-  public String getXmlPathInJar() {
+  public @Nullable String getXmlPathInJar() {
     return xmlPathInJar;
   }
 
-  public void setXmlPathInJar(String xmlPathInJar) {
+  public void setXmlPathInJar(@Nullable String xmlPathInJar) {
     this.xmlPathInJar = xmlPathInJar;
   }
 
   /** Separated by commas, as in the public API of TestNG. */
-  public String getGroups() {
+  public @Nullable String getGroups() {
     return groups;
   }
 
-  public void setGroups(String groups) {
+  public void setGroups(@Nullable String groups) {
     this.groups = groups;
   }
 
   /** Separated by commas, as in the public API of TestNG. */
-  public String getExcludedGroups() {
+  public @Nullable String getExcludedGroups() {
     return excludedGroups;
   }
 
-  public void setExcludedGroups(String excludedGroups) {
+  public void setExcludedGroups(@Nullable String excludedGroups) {
     this.excludedGroups = excludedGroups;
   }
 
@@ -133,85 +134,85 @@ public final class RunConfiguration {
     this.methodSelectors = copy(methodSelectors);
   }
 
-  public String getObjectFactory() {
+  public @Nullable String getObjectFactory() {
     return objectFactory;
   }
 
-  public void setObjectFactory(String objectFactory) {
+  public void setObjectFactory(@Nullable String objectFactory) {
     this.objectFactory = objectFactory;
   }
 
-  public String getTestRunnerFactory() {
+  public @Nullable String getTestRunnerFactory() {
     return testRunnerFactory;
   }
 
-  public void setTestRunnerFactory(String testRunnerFactory) {
+  public void setTestRunnerFactory(@Nullable String testRunnerFactory) {
     this.testRunnerFactory = testRunnerFactory;
   }
 
-  public String getParallel() {
+  public @Nullable String getParallel() {
     return parallel;
   }
 
-  public void setParallel(String parallel) {
+  public void setParallel(@Nullable String parallel) {
     this.parallel = parallel;
   }
 
-  public String getConfigFailurePolicy() {
+  public @Nullable String getConfigFailurePolicy() {
     return configFailurePolicy;
   }
 
-  public void setConfigFailurePolicy(String configFailurePolicy) {
+  public void setConfigFailurePolicy(@Nullable String configFailurePolicy) {
     this.configFailurePolicy = configFailurePolicy;
   }
 
-  public Boolean getRandomizeSuites() {
+  public @Nullable Boolean getRandomizeSuites() {
     return randomizeSuites;
   }
 
-  public void setRandomizeSuites(Boolean randomizeSuites) {
+  public void setRandomizeSuites(@Nullable Boolean randomizeSuites) {
     this.randomizeSuites = randomizeSuites;
   }
 
   /** The value of the attribute. The launcher reads the number, so a wrong one is a failed run. */
-  public String getThreadCount() {
+  public @Nullable String getThreadCount() {
     return threadCount;
   }
 
-  public void setThreadCount(String threadCount) {
+  public void setThreadCount(@Nullable String threadCount) {
     this.threadCount = threadCount;
   }
 
   /** See {@link #getThreadCount()}. */
-  public String getDataProviderThreadCount() {
+  public @Nullable String getDataProviderThreadCount() {
     return dataProviderThreadCount;
   }
 
-  public void setDataProviderThreadCount(String dataProviderThreadCount) {
+  public void setDataProviderThreadCount(@Nullable String dataProviderThreadCount) {
     this.dataProviderThreadCount = dataProviderThreadCount;
   }
 
-  public Integer getSuiteThreadPoolSize() {
+  public @Nullable Integer getSuiteThreadPoolSize() {
     return suiteThreadPoolSize;
   }
 
-  public void setSuiteThreadPoolSize(Integer suiteThreadPoolSize) {
+  public void setSuiteThreadPoolSize(@Nullable Integer suiteThreadPoolSize) {
     this.suiteThreadPoolSize = suiteThreadPoolSize;
   }
 
-  public String getSuiteName() {
+  public @Nullable String getSuiteName() {
     return suiteName;
   }
 
-  public void setSuiteName(String suiteName) {
+  public void setSuiteName(@Nullable String suiteName) {
     this.suiteName = suiteName;
   }
 
-  public String getTestName() {
+  public @Nullable String getTestName() {
     return testName;
   }
 
-  public void setTestName(String testName) {
+  public void setTestName(@Nullable String testName) {
     this.testName = testName;
   }
 
@@ -223,11 +224,11 @@ public final class RunConfiguration {
     this.testNames = copy(testNames);
   }
 
-  public Boolean getIgnoreMissedTestNames() {
+  public @Nullable Boolean getIgnoreMissedTestNames() {
     return ignoreMissedTestNames;
   }
 
-  public void setIgnoreMissedTestNames(Boolean ignoreMissedTestNames) {
+  public void setIgnoreMissedTestNames(@Nullable Boolean ignoreMissedTestNames) {
     this.ignoreMissedTestNames = ignoreMissedTestNames;
   }
 
