@@ -5,9 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -86,29 +89,72 @@ public class PackagedTaskIT {
 
   @Test(dataProvider = "directories")
   public void runsInAnt(String name) throws Exception {
+    Path work = createDirectoryWithLibraries(name, "lib");
+    Path jar = Files.copy(Paths.get(taskJar), work.resolve("testng-ant.jar"));
+
+    runAnt(
+        work.resolve("log.txt"),
+        "-f",
+        "src/it/build.xml",
+        "-Dtestng-ant.jar=" + jar,
+        "-Dtestng.version=" + testngVersion,
+        "-Dwork=" + work);
+
+    // A test can stop Ant with the status 0, before the last step.
+    assertThat(work.resolve("finished")).exists();
+  }
+
+  @Test
+  public void runsTheSampleOfTheDocumentation() throws Exception {
+    Path work = createDirectoryWithLibraries("sample", "lib/testng");
+    Files.copy(Paths.get(taskJar), work.resolve("lib/testng-ant.jar"));
+    Path source = work.resolve("src/example1/SimpleTest.java");
+    Files.createDirectories(source.getParent());
+    Files.write(source, sample("java"));
+    Path build = Files.write(work.resolve("build.xml"), sample("xml"));
+    Path log = work.resolve("log.txt");
+
+    runAnt(log, "-f", build.toString());
+
+    assertThat(new String(Files.readAllBytes(log), Charset.defaultCharset()))
+        .contains("[testng] Fast test", "Total tests run: 1, Passes: 1", "BUILD SUCCESSFUL")
+        .doesNotContain("Slow test");
+  }
+
+  /** Returns the only block of the page with this language. */
+  private static List<String> sample(String language) throws IOException {
+    List<String> page = Files.readAllLines(Paths.get("docs/sample.md"));
+    assertThat(page).containsOnlyOnce("```" + language);
+    int start = page.indexOf("```" + language) + 1;
+    List<String> rest = page.subList(start, page.size());
+    return rest.subList(0, rest.indexOf("```"));
+  }
+
+  private Path createDirectoryWithLibraries(String name, String libraryDirectory)
+      throws IOException {
     Path work = target.resolve(name);
     TestFiles.delete(work);
-    Path lib = Files.createDirectories(work.resolve("lib"));
+    Path lib = Files.createDirectories(work.resolve(libraryDirectory));
     for (Path library : libraries) {
       Files.copy(library, lib.resolve(library.getFileName()), REPLACE_EXISTING);
     }
-    Path jar = Files.copy(Paths.get(taskJar), work.resolve("testng-ant.jar"));
-    Path log = work.resolve("log.txt");
+    return work;
+  }
 
+  private static void runAnt(Path log, String... args) throws Exception {
+    List<String> command = new ArrayList<>();
+    command.add(Paths.get(System.getProperty("java.home"), "bin", "java").toString());
+    // src/it/build.xml checks that no test class runs in this JVM.
+    command.add("-Dran=" + log.resolveSibling("ant-jvm.txt"));
+    command.add("-cp");
+    command.add(
+        Locator.getClassSource(Project.class)
+            + File.pathSeparator
+            + Locator.getClassSource(Launcher.class));
+    command.add("org.apache.tools.ant.Main");
+    command.addAll(Arrays.asList(args));
     Process ant =
-        new ProcessBuilder(
-                Paths.get(System.getProperty("java.home"), "bin", "java").toString(),
-                "-Dran=" + work.resolve("ant-jvm.txt"),
-                "-cp",
-                Locator.getClassSource(Project.class)
-                    + File.pathSeparator
-                    + Locator.getClassSource(Launcher.class),
-                "org.apache.tools.ant.Main",
-                "-f",
-                "src/it/build.xml",
-                "-Dtestng-ant.jar=" + jar,
-                "-Dtestng.version=" + testngVersion,
-                "-Dwork=" + work)
+        new ProcessBuilder(command)
             .redirectErrorStream(true)
             .redirectOutput(log.toFile())
             .start();
@@ -121,8 +167,6 @@ public class PackagedTaskIT {
 
     assertThat(ended).as("Ant ended, see %s", log).isTrue();
     assertThat(ant.exitValue()).as("the status of Ant, see %s", log).isZero();
-    // A test can stop Ant with the status 0, before the last step.
-    assertThat(work.resolve("finished")).exists();
   }
 
   /** Stops Ant and the JVMs of the tests, which would keep their files open on Windows. */
