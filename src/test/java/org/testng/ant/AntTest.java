@@ -19,6 +19,14 @@ public class AntTest {
   }
 
   @Test
+  public void testTaskdefResource() {
+    rule.configureProject("src/test/resources/ant/build-taskdef-resource.xml");
+    rule.executeTarget("testng");
+    String expectedText = "Total tests run: 1, Passes: 1, Failures: 0, Skips: 0";
+    assertThat(rule.getLog()).containsPattern(Pattern.compile(expectedText));
+  }
+
+  @Test
   public void testReporter() {
     MyReporter.expectedFilter = "*insert*";
     MyReporter.expectedFiltering = true;

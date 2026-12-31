@@ -73,11 +73,12 @@
             <version>${ant.version}</version>
             <scope>provided</scope>
         </dependency>
-        <!-- We will need atleast TestNG 7.10.2 or higher -->
+        <!-- We will need atleast TestNG 7.10.2 or higher.
+             TestNG 8 removes TestNG.privateMain, which TestNGAntTask calls, and needs Java 21. -->
         <dependency>
             <groupId>org.testng</groupId>
             <artifactId>testng</artifactId>
-            <version>[7.10.2,)</version>
+            <version>[7.10.2,8.0.0-alpha)</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
