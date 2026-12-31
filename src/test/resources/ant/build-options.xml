@@ -221,6 +221,30 @@ public class OnlyHere {
         <run classfilesetref="accents" forkjvm="false" haltonfailure="true"/>
     </target>
 
+    <target name="reporter-without-class">
+        <run classfilesetref="outcomes">
+            <reporter/>
+        </run>
+    </target>
+
+    <target name="reporter-with-blank-class">
+        <run classfilesetref="outcomes">
+            <reporter classname=" "/>
+        </run>
+    </target>
+
+    <target name="reporter-property-without-name">
+        <run classfilesetref="outcomes">
+            <reporter classname="org.testng.ant.samples.effects.LabelReporter"><property value="x"/></reporter>
+        </run>
+    </target>
+
+    <target name="reporter-property-without-value">
+        <run classfilesetref="outcomes">
+            <reporter classname="org.testng.ant.samples.effects.LabelReporter"><property name="label"/></reporter>
+        </run>
+    </target>
+
     <!-- The options are in the reverse order, see ExtendedTask. -->
     <target name="subclass">
         <taskdef name="extended" classname="org.testng.ant.samples.ExtendedTask" classpathref="tests"/>

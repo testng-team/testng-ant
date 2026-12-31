@@ -154,10 +154,7 @@ public class PackagedTaskIT {
     command.add("org.apache.tools.ant.Main");
     command.addAll(Arrays.asList(args));
     Process ant =
-        new ProcessBuilder(command)
-            .redirectErrorStream(true)
-            .redirectOutput(log.toFile())
-            .start();
+        new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
     boolean ended;
     try {
       ended = ant.waitFor(3, TimeUnit.MINUTES);

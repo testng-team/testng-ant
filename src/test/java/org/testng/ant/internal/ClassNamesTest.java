@@ -67,7 +67,8 @@ public class ClassNamesTest {
   @Test(dataProvider = "files")
   public void findsTheName(String file, String name) throws IOException {
     try (URLClassLoader loader = classLoader()) {
-      assertThat(classNames(loader).nameOrPath(directory.resolve(file).toFile(), null)).isEqualTo(name);
+      assertThat(classNames(loader).nameOrPath(directory.resolve(file).toFile(), null))
+          .isEqualTo(name);
     }
   }
 

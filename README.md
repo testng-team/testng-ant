@@ -32,6 +32,17 @@ The tests do not cover each combination of Ant, Java, TestNG and operating syste
 * TestNG 5.1 and older ignore `suitename` and `testname`, and their suite files need the line `<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">`.
 * TestNG 7.12 and older do not work with `forkJvm="false"`, because a wrong option can make them stop Ant.
 
+## Format and lint
+
+With Java 21 or higher, each build checks the code, and fails when one of these tools reports a problem:
+
+* [google-java-format](https://github.com/google/google-java-format), through Spotless. `./mvnw spotless:apply` formats the code.
+* [Error Prone](https://errorprone.info) and [NullAway](https://github.com/uber/NullAway). A warning also fails the build.
+
+NullAway checks the code of this project. TestNG is also in the package `org.testng`, so NullAway reads its methods as if they said where null is possible. The older versions of TestNG do not: a green check says nothing about what they return or accept, and the [tests with each version](#supported-versions) do. If TestNG accepts or returns null where NullAway refuses it, put `@SuppressWarnings("NullAway")` on the method, with the reason. The task needs neither these tools nor `@Nullable` at run time, and the tests of the old versions run without them.
+
+With an older Java, the build skips them. The CI always runs them.
+
 ## Tests
 
 `./mvnw verify` runs the unit tests, then `src/it/build.xml` in a real Ant, with the jar of the task. The logs are in `target/ant-logs` and `target/it/maven/*/log.txt`. To test the built jar with other versions:

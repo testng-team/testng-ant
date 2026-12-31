@@ -15,6 +15,7 @@ import org.testng.xml.XmlTest;
 public class PrintingTestRunnerFactory implements ITestRunnerFactory {
 
   @Override
+  @SuppressWarnings("NullAway") // TestNG accepts a run without a comparator of invoked methods.
   public TestRunner newTestRunner(
       ISuite suite,
       XmlTest test,
@@ -23,13 +24,6 @@ public class PrintingTestRunnerFactory implements ITestRunnerFactory {
     System.out.println("runner for " + test.getName());
     IConfiguration configuration = new Configuration();
     configuration.setObjectFactory(new ITestObjectFactory() {});
-    return new TestRunner(
-        configuration,
-        suite,
-        test,
-        false,
-        listeners,
-        classListeners,
-        null);
+    return new TestRunner(configuration, suite, test, false, listeners, classListeners, null);
   }
 }
