@@ -89,7 +89,7 @@ First, complete [CHANGELOG.md](CHANGELOG.md), which has the format of [Keep a Ch
   [2.0.0]: https://github.com/testng-team/testng-ant/compare/v1.0.0...v2.0.0
   ```
 
-For 2.0.0, also remove the text about the unreleased version from this file, `docs/index.md` and `docs/sample.md`: `grep -rn "not released yet" README.md docs` finds it.
+For 2.0.0, also remove the text about the unreleased version from this file, `docs/index.md`, `docs/sample.md` and `docs/sample-ivy.md`: `grep -rn "not released yet" README.md docs` finds it.
 
 To use the changelog for the GitHub release, save a draft release for the new tag: the workflow publishes this draft. Without a draft, GitHub writes the notes from the pull requests.
 
