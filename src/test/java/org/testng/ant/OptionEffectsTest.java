@@ -8,8 +8,8 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 /**
- * Checks what each option of the task changes in a run. The CI runs these tests with TestNG 7, which
- * reads its command line, and with TestNG 8, which {@code TestNGArguments} configures.
+ * Checks what each option of the task changes in a run. The CI runs these tests with TestNG 7 and with
+ * TestNG 8.
  */
 public class OptionEffectsTest extends AntBuildTest {
 

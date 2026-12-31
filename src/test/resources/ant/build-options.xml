@@ -200,6 +200,14 @@ public class OnlyHere {
         <run classfilesetref="accents" forkjvm="false" haltonfailure="true"/>
     </target>
 
+    <!-- The options are in the reverse order, see ExtendedTask. -->
+    <target name="subclass">
+        <taskdef name="extended" classname="org.testng.ant.samples.ExtendedTask" classpathref="tests"/>
+        <extended classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="${output}"
+                  listeners="org.testng.ant.samples.PrintingListener" forkjvm="${fork}" failureproperty="failed"
+                  options="${options}"/>
+    </target>
+
     <target name="same-jvm">
         <run classfilesetref="outcomes"
                 forkjvm="false" groups="passes,skips" skippedproperty="skipped" haltonfailure="true"/>

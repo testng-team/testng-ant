@@ -53,7 +53,7 @@ final class AntBuild {
    * between two messages.
    */
   String log() {
-    return rule.getFullLog() + rule.getOutput();
+    return rule.getFullLog() + rule.getOutput() + rule.getError();
   }
 
   /** The result of each method that ran in the last target, such as {@code Sample.method passed}. */

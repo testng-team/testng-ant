@@ -77,6 +77,17 @@ With `forkJvm="false"`, a test that calls `System.exit` stops Ant, and the task 
 
 With another `suiteRunnerClass`, the task knows only the exit status of the JVM. A status from 1 to 15 is then a normal end of TestNG, so the task cannot tell a JVM that did not start from a failed test.
 
+## Extend the task
+
+A subclass of `org.testng.TestNGAntTask` can override `getSuiteFileNames()`, or `createArguments()` to change the arguments of TestNG:
+
+* With TestNG 7 and older, these arguments go to the command line of TestNG, so all its options work.
+* With TestNG 8, only the options of this task work. The run fails for any other option.
+
+Without its own `createArguments()`, the task does not use the command line of TestNG 7.13 or higher: it calls the public setters of TestNG.
+
+The main class of `suiteRunnerClass` gets one argument: `@` and the path of a file, with one argument of TestNG on each line, in the default charset.
+
 ## TestNG modes
 
 The TestNG mode gets applied when tests are passed to TestNG using classfilesetref, methods or nested \<classfileset\> and tells TestNG what kind of tests it should look for and run:

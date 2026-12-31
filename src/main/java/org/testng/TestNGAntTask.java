@@ -15,18 +15,19 @@ import org.apache.tools.ant.types.resources.FileProvider;
 import org.apache.tools.ant.types.selectors.FilenameSelector;
 import org.testng.internal.ant.AntReporterConfig;
 import org.testng.internal.ant.ClassNames;
+import org.testng.internal.ant.CommandLine;
+import org.testng.internal.ant.RunConfiguration;
 import org.testng.internal.ant.TestNGLauncher;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.Writer;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.stream.Collectors;
-
-import static java.lang.Boolean.TRUE;
 
 /**
  * TestNG settings:
@@ -512,22 +513,31 @@ public class TestNGAntTask extends Task {
     if (m_delegateCommandSystemProperties) {
       delegateCommandSystemProperties();
     }
-    List<String> argv = createArguments();
-
     if (!forkJvm) {
-      actOnResult(runInThisJvm(argv), false);
+      // The launcher has a method for each of these types.
+      actOnResult(
+          hasOwnArguments()
+              ? runInThisJvm(List.class, createArguments())
+              : runInThisJvm(Properties.class, createConfiguration().toProperties()),
+          false);
       return;
     }
 
     addTaskToClasspath();
-    // Another main class does not know the file of the status, and reads the default charset.
+    // Another main class only knows the file of the arguments, in the default charset.
     boolean ownLauncher = TestNGLauncher.class.getName().equals(m_mainClass);
+    printDebugInfo();
     File arguments = createTempFile("");
     File status = ownLauncher ? createTempFile(".status") : null;
     try {
-      writeArguments(arguments, argv, ownLauncher ? StandardCharsets.UTF_8 : Charset.defaultCharset());
-      printDebugInfo(arguments, argv);
-      cmd.createArgument().setValue("@" + arguments.getAbsolutePath());
+      if (ownLauncher && !hasOwnArguments()) {
+        writeConfiguration(arguments);
+        cmd.createArgument().setValue(arguments.getAbsolutePath());
+      } else {
+        writeArguments(
+            arguments, ownLauncher ? StandardCharsets.UTF_8 : Charset.defaultCharset());
+        cmd.createArgument().setValue("@" + arguments.getAbsolutePath());
+      }
       if (ownLauncher) {
         Environment.Variable property = new Environment.Variable();
         property.setKey(TestNGLauncher.STATUS_FILE);
@@ -556,11 +566,23 @@ public class TestNGAntTask extends Task {
     }
   }
 
-  private void writeArguments(File file, List<String> argv, Charset charset) {
-    try {
-      Files.write(file.toPath(), argv, charset);
+  private void writeConfiguration(File file) {
+    Properties properties = createConfiguration().toProperties();
+    dump(file, new TreeMap<>(properties).entrySet());
+    try (Writer writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
+      properties.store(writer, null);
     } catch (IOException e) {
-      throw new BuildException("Cannot write the arguments of TestNG to " + file, e, getLocation());
+      throw new BuildException("Cannot write the configuration of TestNG", e, getLocation());
+    }
+  }
+
+  private void writeArguments(File file, Charset charset) {
+    List<String> arguments = createArguments();
+    dump(file, arguments);
+    try {
+      Files.write(file.toPath(), arguments, charset);
+    } catch (IOException e) {
+      throw new BuildException("Cannot write the arguments of TestNG", e, getLocation());
     }
   }
 
@@ -586,7 +608,7 @@ public class TestNGAntTask extends Task {
    * Runs TestNG in the JVM of Ant, in a class loader of its own. It has the classes of the class path
    * of the tests, then those of the task and of Ant. So two runs share no state of TestNG.
    */
-  private int runInThisJvm(List<String> argv) {
+  private <T> int runInThisJvm(Class<T> type, T configuration) {
     addTaskToClasspath();
     AntClassLoader loader =
         getProject()
@@ -596,8 +618,8 @@ public class TestNGAntTask extends Task {
     try {
       return (Integer)
           Class.forName(TestNGLauncher.class.getName(), true, loader)
-              .getMethod("run", List.class)
-              .invoke(null, argv);
+              .getMethod("run", type)
+              .invoke(null, configuration);
     } catch (InvocationTargetException e) {
       // The launcher handles all but the errors of the JVM.
       if (e.getCause() instanceof Error) {
@@ -638,76 +660,92 @@ public class TestNGAntTask extends Task {
     return TestNGLauncher.ABORTED;
   }
 
+  /**
+   * Creates the arguments for the command line of TestNG.
+   *
+   * <p>The task only calls this method for another {@code suiteRunnerClass}, or if a subclass
+   * overrides it, for example to add an option. With TestNG 8, which has no command line, the launcher
+   * accepts only the options of this task.
+   *
+   * @return the arguments, one option or one value in each.
+   */
   protected List<String> createArguments() {
-    List<String> argv = new ArrayList<>();
-    addBooleanIfTrue(argv, "-skipfailedinvocationcounts", m_skipFailedInvocationCounts);
-    addIntegerIfNotNull(argv, "-log", m_verbose);
-    addDefaultListeners(argv);
-    addOutputDir(argv);
-    addFileIfFile(argv, "-testjar", m_testjar);
-    addStringIfNotBlank(argv, "-groups", m_includedGroups);
-    addStringIfNotBlank(argv, "-excludegroups", m_excludedGroups);
-    addClasses(argv);
-    addListOfStringIfNotEmpty(argv, "-listener", m_listeners);
-    // TestNG 7 separates the listeners with a semicolon or a comma, and the selectors with a comma.
-    addArgumentsIfNotEmpty(argv, "-methodselectors", m_methodselectors, ",");
-    addStringIfNotNull(argv, "-objectfactory", m_objectFactory);
-    addStringIfNotNull(argv, "-testrunfactory", m_testRunnerFactory);
-    addStringIfNotNull(argv, "-parallel", m_parallelMode);
-    addStringIfNotNull(argv, "-configfailurepolicy", m_configFailurePolicy);
-    addBooleanIfTrue(argv, "-randomizesuites", m_randomizeSuites);
-    addStringIfNotNull(argv, "-threadcount", m_threadCount);
-    addStringIfNotNull(argv, "-dataproviderthreadcount", m_dataproviderthreadCount);
-    addStringIfNotBlank(argv, "-suitename", m_suiteName);
-    addStringIfNotBlank(argv, "-testname", m_testName);
-    addStringIfNotBlank(argv, "-testnames", m_testNames);
-    addBooleanIfTrue(argv, "-ignoreMissedTestNames", m_ignoreMissedTestNames);
-    addStringIfNotBlank(argv, "-methods", m_methods);
-    addReporterConfigs(argv);
-    addIntegerIfNotNull(argv, "-suitethreadpoolsize", m_suiteThreadPoolSize);
-    addStringIfNotNull(argv, "-xmlpathinjar", m_xmlPathInJar);
-    addXmlFiles(argv);
-    return argv;
+    return CommandLine.write(createConfiguration());
   }
 
-  private void addDefaultListeners(List<String> argv) {
+  /** Tells if a subclass overrides {@link #createArguments()}. */
+  private boolean hasOwnArguments() {
+    for (Class<?> type = getClass(); type != TestNGAntTask.class; type = type.getSuperclass()) {
+      try {
+        type.getDeclaredMethod("createArguments");
+        return true;
+      } catch (NoSuchMethodException e) {
+        // Look at the superclass.
+      }
+    }
+    return false;
+  }
+
+  private RunConfiguration createConfiguration() {
+    RunConfiguration configuration = new RunConfiguration();
+    configuration.skipFailedInvocationCounts = m_skipFailedInvocationCounts;
+    configuration.verbose = m_verbose;
     if (m_useDefaultListeners != null) {
-      String useDefaultListeners = "false";
-      if ("yes".equalsIgnoreCase(m_useDefaultListeners)
-          || "true".equalsIgnoreCase(m_useDefaultListeners)) {
-        useDefaultListeners = "true";
-      }
-      argv.add("-usedefaultlisteners");
-      argv.add(useDefaultListeners);
+      configuration.useDefaultListeners =
+          "yes".equalsIgnoreCase(m_useDefaultListeners)
+              || "true".equalsIgnoreCase(m_useDefaultListeners);
     }
+    configuration.outputDirectory = createOutputDir();
+    if (m_testjar != null && m_testjar.isFile()) {
+      configuration.testJar = m_testjar.getAbsolutePath();
+    }
+    configuration.xmlPathInJar = m_xmlPathInJar;
+    configuration.groups = blankToNull(m_includedGroups);
+    configuration.excludedGroups = blankToNull(m_excludedGroups);
+    configuration.classes = getClassNames();
+    configuration.listeners =
+        m_listeners.stream()
+            .flatMap(listener -> CommandLine.split(listener, "[,;]").stream())
+            .collect(Collectors.toList());
+    configuration.methodSelectors = m_methodselectors;
+    configuration.objectFactory = m_objectFactory;
+    configuration.testRunnerFactory = m_testRunnerFactory;
+    configuration.parallel = m_parallelMode;
+    configuration.configFailurePolicy = m_configFailurePolicy;
+    configuration.randomizeSuites = m_randomizeSuites;
+    configuration.threadCount = m_threadCount;
+    configuration.dataProviderThreadCount = m_dataproviderthreadCount;
+    configuration.suiteThreadPoolSize = m_suiteThreadPoolSize;
+    configuration.suiteName = blankToNull(m_suiteName);
+    configuration.testName = blankToNull(m_testName);
+    if (m_testNames != null) {
+      configuration.testNames = CommandLine.split(m_testNames, ",");
+    }
+    configuration.ignoreMissedTestNames = m_ignoreMissedTestNames;
+    if (m_methods != null) {
+      configuration.methods = CommandLine.split(m_methods, ",");
+    }
+    configuration.reporters =
+        reporterConfigs.stream().map(AntReporterConfig::serialize).collect(Collectors.toList());
+    configuration.suiteFiles = getSuiteFileNames();
+    return configuration;
   }
 
-  private void addOutputDir(List<String> argv) {
-    if (null != m_outputDir) {
-      if (!m_outputDir.exists()) {
-        m_outputDir.mkdirs();
-      }
-      if (m_outputDir.isDirectory()) {
-        argv.add("-d");
-        argv.add(m_outputDir.getAbsolutePath());
-      } else {
-        throw new BuildException("Output directory is not a directory: " + m_outputDir);
-      }
+  private String createOutputDir() {
+    if (m_outputDir == null) {
+      return null;
     }
+    if (!m_outputDir.exists()) {
+      m_outputDir.mkdirs();
+    }
+    if (!m_outputDir.isDirectory()) {
+      throw new BuildException("Output directory is not a directory: " + m_outputDir);
+    }
+    return m_outputDir.getAbsolutePath();
   }
 
-  private void addReporterConfigs(List<String> argv) {
-    for (AntReporterConfig reporterConfig : reporterConfigs) {
-      argv.add("-reporter");
-      argv.add(reporterConfig.serialize());
-    }
-  }
-
-  private void addClasses(List<String> argv) {
+  private List<String> getClassNames() {
     List<File> files = getFiles(m_classFilesets);
-    if (files.isEmpty()) {
-      return;
-    }
     Path classPath = new Path(getProject());
     if (getJavaCommand().getClasspath() != null) {
       classPath.append(getJavaCommand().getClasspath());
@@ -717,62 +755,14 @@ public class TestNGAntTask extends Task {
     loader.setParentFirst(false);
     try {
       ClassNames names = new ClassNames(classPath.list(), loader);
-      List<String> classes = files.stream().map(names::nameOrPath).collect(Collectors.toList());
-      addArgumentsIfNotEmpty(argv, "-testclass", classes, ",");
+      return files.stream().map(names::nameOrPath).collect(Collectors.toList());
     } finally {
       loader.cleanup();
     }
   }
 
-  private void addListOfStringIfNotEmpty(List<String> argv, String name, List<String> arguments) {
-    addArgumentsIfNotEmpty(argv, name, arguments, ";");
-  }
-
-  private void addArgumentsIfNotEmpty(
-      List<String> argv, String name, List<String> arguments, String separator) {
-    if (arguments != null && !arguments.isEmpty()) {
-      argv.add(name);
-      String value = String.join(separator, arguments);
-      argv.add(value);
-    }
-  }
-
-  private void addFileIfFile(List<String> argv, String name, File file) {
-    if ((null != file) && file.isFile()) {
-      argv.add(name);
-      argv.add(file.getAbsolutePath());
-    }
-  }
-
-  private void addBooleanIfTrue(List<String> argv, String name, Boolean value) {
-    if (TRUE.equals(value)) {
-      argv.add(name);
-    }
-  }
-
-  private void addIntegerIfNotNull(List<String> argv, String name, Integer value) {
-    if (value != null) {
-      argv.add(name);
-      argv.add(value.toString());
-    }
-  }
-
-  private void addStringIfNotNull(List<String> argv, String name, String value) {
-    if (value != null) {
-      argv.add(name);
-      argv.add(value);
-    }
-  }
-
-  private void addStringIfNotBlank(List<String> argv, String name, String value) {
-    if (value != null && !value.trim().isEmpty()) {
-      argv.add(name);
-      argv.add(value);
-    }
-  }
-
-  private void addXmlFiles(List<String> argv) {
-    argv.addAll(getSuiteFileNames());
+  private static String blankToNull(String value) {
+    return value == null || value.trim().isEmpty() ? null : value;
   }
 
   /** @return the list of the XML file names. This method can be overridden by subclasses. */
@@ -798,7 +788,7 @@ public class TestNGAntTask extends Task {
     }
   }
 
-  private void printDebugInfo(File arguments, List<String> argv) {
+  private void printDebugInfo() {
     if (m_dumpSys) {
       debug("* SYSTEM PROPERTIES *");
       Properties props = System.getProperties();
@@ -819,9 +809,12 @@ public class TestNGAntTask extends Task {
         debug("");
       }
     }
+  }
+
+  private void dump(File file, Collection<?> lines) {
     if (m_dump) {
-      log("TESTNG PASSED @" + arguments + " WHICH CONTAINS:", Project.MSG_INFO);
-      argv.forEach(arg -> log("  " + arg, Project.MSG_INFO));
+      log("TESTNG PASSED @" + file + " WHICH CONTAINS:", Project.MSG_INFO);
+      lines.forEach(line -> log("  " + line, Project.MSG_INFO));
     }
   }
 
