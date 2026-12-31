@@ -36,9 +36,9 @@ Next release: 2.0.0. One jar now works with TestNG 4.4.7 to 7.13, on Ant 1.10.0 
 - The path of the test classes can contain a comma ([#12](https://github.com/testng-team/testng-ant/issues/12)). The task finds the name of each class from the class path and the directory of the `<fileset>`, and fails if a file can be the one of several classes.
 - Several `methodSelectors` reach TestNG. Before, it ignored them.
 - The values can contain any character, whatever the default charset is ([#25](https://github.com/testng-team/testng-ant/issues/25)).
+- `enableAssert`, which is `true` by default, also works with `forkJvm="false"`. Before, a test with a false Java `assert` could pass there ([#43](https://github.com/testng-team/testng-ant/issues/43)).
 - `forkJvm="false"` without `verbose` no longer fails with a `NullPointerException` on a line of the `VerboseReporter` ([#26](https://github.com/testng-team/testng-ant/issues/26)).
 - A `<reporter>` without `classname`, or with a property that has no name or no value, fails with a clear message ([#34](https://github.com/testng-team/testng-ant/pull/34)). Before, TestNG got the text `null`. An empty value stays accepted: TestNG does not set the property.
-- `enableAssert`, which is `true` by default, also works with `forkJvm="false"`. Before, a test with a false Java `assert` could pass there ([#43](https://github.com/testng-team/testng-ant/issues/43)).
 - The documentation has all the attributes, and the right default values.
 
 ## [1.0.0] - 2024-06-19
