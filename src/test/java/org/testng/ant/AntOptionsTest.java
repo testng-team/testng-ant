@@ -91,6 +91,7 @@ public class AntOptionsTest extends AntBuildTest {
       {"reporter-without-class", "The element <reporter> needs the attribute classname"},
       {"reporter-with-blank-class", "The element <reporter> needs the attribute classname"},
       {"reporter-property-without-name", "A <property> of <reporter> needs the attribute name"},
+      {"reporter-property-with-blank-name", "A <property> of <reporter> needs the attribute name"},
       {
         "reporter-property-without-value",
         "The property label of <reporter> needs the attribute value"
@@ -248,6 +249,16 @@ public class AntOptionsTest extends AntBuildTest {
     build.setProperty("options", "2 -verbose passes -groups");
     build.run("subclass");
     assertThat(build.results()).containsExactly("OutcomesSample.passes passed");
+  }
+
+  @Test(dataProvider = "forks")
+  public void letsASubclassOverrideAddConfiguredReporter(String fork) {
+    build.setProperty("fork", fork);
+    build.setProperty("options", "passes -groups");
+    build.run("subclass");
+    assertThat(build.log())
+        .containsOnlyOnce("The subclass got the reporter org.testng.reporters.EmailableReporter2");
+    assertThat(Paths.get(build.getProperty("output"), "emailable-report.html")).exists();
   }
 
   @Test(dataProvider = "forks")
