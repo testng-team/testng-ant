@@ -22,6 +22,7 @@ final class AntBuild {
 
   private final BuildFileRule rule = new BuildFileRule();
   private final Path directory;
+  private boolean hasRun;
 
   AntBuild(String buildFile) throws IOException {
     directory = Files.createTempDirectory(Files.createDirectories(Paths.get("target/ant")), "run ");
@@ -44,6 +45,7 @@ final class AntBuild {
   }
 
   void run(String target) {
+    hasRun = true;
     rule.executeTarget(target);
   }
 
@@ -53,10 +55,10 @@ final class AntBuild {
 
   /**
    * The messages of the last target, of any level, and what it wrote in this JVM. There is nothing
-   * between two messages.
+   * between two messages. Empty before the first target, when the rule has no output.
    */
   String log() {
-    return rule.getFullLog() + rule.getOutput() + rule.getError();
+    return !hasRun ? "" : rule.getFullLog() + rule.getOutput() + rule.getError();
   }
 
   /**
