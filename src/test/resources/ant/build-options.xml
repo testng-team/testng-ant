@@ -1,0 +1,48 @@
+<project name="Options" basedir="../../../..">
+
+    <taskdef name="testng" classname="org.testng.TestNGAntTask" classpath="target/classes"/>
+
+    <path id="tests">
+        <pathelement path="${java.class.path}"/>
+    </path>
+    <fileset id="outcomes" dir="target/test-classes" includes="**/samples/OutcomesSample.class"/>
+
+    <target name="outcomes">
+        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
+                failureproperty="failed" skippedproperty="skipped"/>
+    </target>
+
+    <target name="groups">
+        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
+                groups="passes,skips" excludedgroups="skips" suitename="my-suite" testname="my-test" verbose="2"
+                parallel="methods" threadcount="2" listeners="org.testng.ant.samples.PrintingListener"
+                haltonfailure="true" haltonskipped="true"/>
+    </target>
+
+    <target name="methods">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" haltonfailure="true"
+                methods="org.testng.ant.samples.OutcomesSample.passes"/>
+    </target>
+
+    <target name="suite">
+        <testng classpathref="tests" usedefaultlisteners="false" outputdir="target/ant" haltonfailure="true"
+                listeners="org.testng.ant.samples.PrintingListener">
+            <xmlfileset dir="src/test/resources/ant" includes="suite.xml"/>
+        </testng>
+    </target>
+
+    <target name="halt">
+        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
+                haltonfailure="true"/>
+    </target>
+
+    <target name="unknown-listener">
+        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
+                groups="passes" haltonfailure="true" listeners="org.example.Missing"/>
+    </target>
+
+    <target name="same-jvm">
+        <testng classpathref="tests" classfilesetref="outcomes" usedefaultlisteners="false" outputdir="target/ant"
+                forkjvm="false" groups="passes,skips" skippedproperty="skipped" haltonfailure="true"/>
+    </target>
+</project>

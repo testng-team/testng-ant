@@ -27,3 +27,23 @@ jobs:
 
       - name: 'Build and test'
         run: ./mvnw clean test
+
+  # The tests of the jar that is compiled against TestNG 7, with TestNG 8 on the class path.
+  testng-8:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 'Check out repository'
+        uses: actions/checkout@v7
+
+      - name: 'Set up Java'
+        uses: actions/setup-java@v5
+        with:
+          java-version: 21
+          distribution: 'temurin'
+          cache: maven
+
+      - name: 'Compile against TestNG 7'
+        run: ./mvnw clean test-compile
+
+      - name: 'Test with TestNG 8'
+        run: ./mvnw surefire:test -Dtestng.version=8.0.0-beta2
