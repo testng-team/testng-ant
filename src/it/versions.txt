@@ -1,4 +1,5 @@
-# The TestNG versions that run.sh tests. Add each new release of TestNG. The columns are:
+# The TestNG versions that run.sh tests. Adding a new release of TestNG is optional: see "Maintenance"
+# in the README. The columns are:
 # 1. The version of TestNG.
 # 2. The Java version to use: the last LTS at the date of the release of TestNG, and Java 8 at least,
 #    because testng-ant needs it. LTS releases: 11 in September 2018, 17 in September 2021, 21 in

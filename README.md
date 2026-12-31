@@ -14,13 +14,26 @@ This repository houses the code related to TestNG Ant integration so as to help 
 
 With TestNG 8, you do not need `testng-cli` or `testng-cli-jcommander`.
 
-## Supported versions
+## Maintenance
 
-| Version | Tests in the CI | Support |
+This project is maintained on a best-effort basis, for every version of TestNG, 7.13 and 8 included:
+
+* No fix, no answer time and no release date are guaranteed. After 2.0.0, no other release is planned, maybe for years.
+* A new version of TestNG, Ant or Java can break the task, and nothing guarantees a new release for it.
+* Issues and pull requests are welcome, but they can stay open for a long time.
+
+This is about `testng-ant` only, and not about Apache Ant or TestNG, which have their own policies.
+
+## Tested versions
+
+This table says what the tests check for the current code. It shows what works today, and is not a promise of support.
+
+| Version | Tests in the CI | Known state |
 | --- | --- | --- |
-| TestNG 7.13.0 | All the tests, on Linux and Windows. The jar also runs with Ant 1.10.0 and with Ant 1.10.18. | We fix the bugs. |
-| TestNG 8.0.0-beta2 | All the tests, on Linux and Windows | Experimental until the release of TestNG 8. We fix the bugs. |
-| Each older release since TestNG 4.4.7 | One build of Ant on Linux, which checks the main functions | Best effort. An attribute works only if this version of TestNG has the option for it. If not, the task reports a failure. |
+| TestNG 7.13.0 | All the tests, on Linux and Windows. The jar also runs with Ant 1.10.0 and with Ant 1.10.18. | Works |
+| TestNG 8.0.0-beta2 | All the tests, on Linux and Windows | Works. Experimental: the final TestNG 8 can be different. |
+| Each older release since TestNG 4.4.7 | One build of Ant on Linux, which checks the main functions | Works, with the limits below. An attribute works only if this version of TestNG has the option for it. If not, the task reports a failure. |
+| Any other version | None | Unknown. If TestNG has nothing that the task can call, the run fails. |
 
 The [documentation](docs/index.md#attributes) says which attributes do nothing or have limits, such as `mode`, `junit` and `randomizeSuites`.
 
@@ -39,7 +52,7 @@ With Java 21 or higher, each build checks the code, and fails when one of these 
 * [google-java-format](https://github.com/google/google-java-format), through Spotless. `./mvnw spotless:apply` formats the code.
 * [Error Prone](https://errorprone.info) and [NullAway](https://github.com/uber/NullAway). A warning also fails the build.
 
-NullAway checks the code of this project. TestNG is also in the package `org.testng`, so NullAway reads its methods as if they said where null is possible. The older versions of TestNG do not: a green check says nothing about what they return or accept, and the [tests with each version](#supported-versions) do. If TestNG accepts or returns null where NullAway refuses it, put `@SuppressWarnings("NullAway")` on the method, with the reason. The task needs neither these tools nor `@Nullable` at run time, and the tests of the old versions run without them.
+NullAway checks the code of this project. TestNG is also in the package `org.testng`, so NullAway reads its methods as if they said where null is possible. The older versions of TestNG do not: a green check says nothing about what they return or accept, and the [tests with each version](#tested-versions) do. If TestNG accepts or returns null where NullAway refuses it, put `@SuppressWarnings("NullAway")` on the method, with the reason. The task needs neither these tools nor `@Nullable` at run time, and the tests of the old versions run without them.
 
 With an older Java, the build skips them. The CI always runs them.
 
@@ -59,7 +72,7 @@ These tests need no network when the local repository of Maven has the dependenc
 ./mvnw verify -Dit.test=PackagedTaskIT#runsTheIvySampleWithMavenCentral -Dit.excludedGroups=none
 ```
 
-[src/it/versions.txt](src/it/versions.txt) lists the releases of TestNG that the CI tests, each with the last LTS of Java at the date of its release, and Java 8 at least. Add each new release of TestNG there. To run `src/it/build.xml` with them:
+[src/it/versions.txt](src/it/versions.txt) lists the releases of TestNG that the CI tests, each with the last LTS of Java at the date of its release, and Java 8 at least. To test a new release of TestNG, add it there: this is optional, see [Maintenance](#maintenance). To run `src/it/build.xml` with them:
 
 ```bash
 src/it/run.sh          # the versions for the current Java

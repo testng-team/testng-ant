@@ -76,7 +76,7 @@ The build, in `build.xml`:
 
 Run it with `ant`. The first run downloads Ivy to `lib`, and the other jars to the cache of Ivy, `~/.ivy2/cache`. The next runs use them.
 
-To use another version of TestNG, change its `rev` in `ivy.xml`. The task works with [these versions](https://github.com/testng-team/testng-ant#supported-versions).
+To use another version of TestNG, change its `rev` in `ivy.xml`. The task works with [these versions](https://github.com/testng-team/testng-ant#tested-versions).
 
 If your build must not use Maven Central, write the address of your own repository in an [`ivysettings.xml`](https://ant.apache.org/ivy/history/2.6.0/settings.html) file beside `build.xml`, and in the `<get>` of the target `install-ivy`.
 
