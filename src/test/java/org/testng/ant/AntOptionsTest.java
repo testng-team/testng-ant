@@ -183,6 +183,16 @@ public class AntOptionsTest extends AntBuildTest {
         .hasMessageContaining("src.a.b.Same, a.b.Same");
   }
 
+  @Test(dataProvider = "forks", description = "testng-ant#44")
+  public void ignoresTheClassesOfTheTaskToNameAFile(String fork) {
+    build.setProperty("fork", fork);
+    // The run halts without tests.
+    build.run("class-of-the-task");
+    assertThat(build.directory().resolve("testng-results.xml"))
+        .content()
+        .contains("competing.org.testng.ant.samples.OutcomesSample");
+  }
+
   @Test
   public void acceptsAUnion() {
     build.run("union");

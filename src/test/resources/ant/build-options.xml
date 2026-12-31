@@ -167,6 +167,32 @@
             </resources>
         </testng>
     </target>
+    <!-- The class path of the tests has only competing.[...].OutcomesSample. The task also sees
+         org.testng.ant.samples.OutcomesSample, which is not a candidate. -->
+    <target name="class-of-the-task">
+        <property name="competing" value="competing/org/testng/ant/samples/OutcomesSample.java"/>
+        <echo file="${output}/src/${competing}"><![CDATA[package competing.org.testng.ant.samples;
+
+public class OutcomesSample {
+  @org.testng.annotations.Test
+  public void test() {}
+}
+]]></echo>
+        <mkdir dir="${output}/classes"/>
+        <javac srcdir="${output}/src" destdir="${output}/classes" classpathref="tests" includeantruntime="false"/>
+        <testng forkjvm="${fork}" outputdir="${output}" haltonfailure="true">
+            <classpath>
+                <pathelement location="${output}/classes"/>
+                <restrict>
+                    <path refid="tests"/>
+                    <not><name name="*test-classes*"/></not>
+                </restrict>
+            </classpath>
+            <resources>
+                <file file="${output}/src/${competing}"/>
+            </resources>
+        </testng>
+    </target>
     <target name="union">
         <run groups="passes" haltonfailure="true">
             <union>
