@@ -5,7 +5,7 @@
 
     <groupId>org.testng</groupId>
     <artifactId>testng-ant</artifactId>
-    <version>1.0.1-SNAPSHOT</version>
+    <version>2.0.0-SNAPSHOT</version>
 
     <name>testng-ant</name>
     <description>TestNG task for Ant</description>
@@ -16,7 +16,7 @@
         <!-- The task and its launcher run in the JVM of the project, and TestNG 6 is made for Java 8. -->
         <maven.compiler.release>8</maven.compiler.release>
         <maven.compiler.testRelease>11</maven.compiler.testRelease>
-        <ant.version>1.10.12</ant.version>
+        <ant.version>1.10.18</ant.version>
         <!-- For the build only: the task runs with TestNG 4.4.7 or higher, see src/it. TestNG 8 needs Java 21,
              so this build compiles against TestNG 7. The CI also runs the tests with TestNG 8: see build.yml. -->
         <testng.version>7.13.0</testng.version>
