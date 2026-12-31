@@ -20,87 +20,99 @@ import org.jspecify.annotations.Nullable;
 public final class CommandLine {
 
   private static final List<Option> OPTIONS =
-      Arrays.asList(
-          flag(
-              "-skipfailedinvocationcounts",
-              RunConfiguration::getSkipFailedInvocationCounts,
-              RunConfiguration::setSkipFailedInvocationCounts),
-          number("-log", RunConfiguration::getVerbose, RunConfiguration::setVerbose)
-              .alias("-verbose"),
-          new Option(
-              "-usedefaultlisteners",
-              configuration -> single(configuration.getUseDefaultListeners()),
-              (configuration, value) ->
-                  configuration.setUseDefaultListeners(Boolean.parseBoolean(value))),
-          text("-d", RunConfiguration::getOutputDirectory, RunConfiguration::setOutputDirectory),
-          text("-testjar", RunConfiguration::getTestJar, RunConfiguration::setTestJar),
-          text("-groups", RunConfiguration::getGroups, RunConfiguration::setGroups),
-          text(
-              "-excludegroups",
-              RunConfiguration::getExcludedGroups,
-              RunConfiguration::setExcludedGroups),
-          names("-testclass", RunConfiguration::getClasses, RunConfiguration::setClasses, ",", ","),
-          // TestNG 7 separates the listeners with a semicolon or a comma, the others with a comma.
-          names(
-              "-listener",
-              RunConfiguration::getListeners,
-              RunConfiguration::setListeners,
-              ";",
-              "[,;]"),
-          names(
-              "-methodselectors",
-              RunConfiguration::getMethodSelectors,
-              RunConfiguration::setMethodSelectors,
-              ",",
-              ","),
-          text(
-              "-objectfactory",
-              RunConfiguration::getObjectFactory,
-              RunConfiguration::setObjectFactory),
-          text(
-              "-testrunfactory",
-              RunConfiguration::getTestRunnerFactory,
-              RunConfiguration::setTestRunnerFactory),
-          text("-parallel", RunConfiguration::getParallel, RunConfiguration::setParallel),
-          text(
-              "-configfailurepolicy",
-              RunConfiguration::getConfigFailurePolicy,
-              RunConfiguration::setConfigFailurePolicy),
-          flag(
-              "-randomizesuites",
-              RunConfiguration::getRandomizeSuites,
-              RunConfiguration::setRandomizeSuites),
-          text("-threadcount", RunConfiguration::getThreadCount, RunConfiguration::setThreadCount),
-          text(
-              "-dataproviderthreadcount",
-              RunConfiguration::getDataProviderThreadCount,
-              RunConfiguration::setDataProviderThreadCount),
-          text("-suitename", RunConfiguration::getSuiteName, RunConfiguration::setSuiteName),
-          text("-testname", RunConfiguration::getTestName, RunConfiguration::setTestName),
-          names(
-              "-testnames",
-              RunConfiguration::getTestNames,
-              RunConfiguration::setTestNames,
-              ",",
-              ","),
-          flag(
-              "-ignoreMissedTestNames",
-              RunConfiguration::getIgnoreMissedTestNames,
-              RunConfiguration::setIgnoreMissedTestNames),
-          names("-methods", RunConfiguration::getMethods, RunConfiguration::setMethods, ",", ","),
-          new Option(
-              "-reporter",
-              RunConfiguration::getReporters,
-              (configuration, value) ->
-                  configuration.setReporters(append(configuration.getReporters(), value))),
-          number(
-              "-suitethreadpoolsize",
-              RunConfiguration::getSuiteThreadPoolSize,
-              RunConfiguration::setSuiteThreadPoolSize),
-          text(
-              "-xmlpathinjar",
-              RunConfiguration::getXmlPathInJar,
-              RunConfiguration::setXmlPathInJar));
+      Collections.unmodifiableList(
+          Arrays.asList(
+              flag(
+                  "-skipfailedinvocationcounts",
+                  RunConfiguration::getSkipFailedInvocationCounts,
+                  RunConfiguration::setSkipFailedInvocationCounts),
+              number("-log", RunConfiguration::getVerbose, RunConfiguration::setVerbose)
+                  .withAlias("-verbose"),
+              new Option(
+                  "-usedefaultlisteners",
+                  configuration -> single(configuration.getUseDefaultListeners()),
+                  (configuration, value) ->
+                      configuration.setUseDefaultListeners(Boolean.parseBoolean(value))),
+              text(
+                  "-d", RunConfiguration::getOutputDirectory, RunConfiguration::setOutputDirectory),
+              text("-testjar", RunConfiguration::getTestJar, RunConfiguration::setTestJar),
+              text("-groups", RunConfiguration::getGroups, RunConfiguration::setGroups),
+              text(
+                  "-excludegroups",
+                  RunConfiguration::getExcludedGroups,
+                  RunConfiguration::setExcludedGroups),
+              names(
+                  "-testclass",
+                  RunConfiguration::getClasses,
+                  RunConfiguration::setClasses,
+                  ",",
+                  ","),
+              // TestNG 7 separates the listeners with a semicolon or a comma, the others with a
+              // comma.
+              names(
+                  "-listener",
+                  RunConfiguration::getListeners,
+                  RunConfiguration::setListeners,
+                  ";",
+                  "[,;]"),
+              names(
+                  "-methodselectors",
+                  RunConfiguration::getMethodSelectors,
+                  RunConfiguration::setMethodSelectors,
+                  ",",
+                  ","),
+              text(
+                  "-objectfactory",
+                  RunConfiguration::getObjectFactory,
+                  RunConfiguration::setObjectFactory),
+              text(
+                  "-testrunfactory",
+                  RunConfiguration::getTestRunnerFactory,
+                  RunConfiguration::setTestRunnerFactory),
+              text("-parallel", RunConfiguration::getParallel, RunConfiguration::setParallel),
+              text(
+                  "-configfailurepolicy",
+                  RunConfiguration::getConfigFailurePolicy,
+                  RunConfiguration::setConfigFailurePolicy),
+              flag(
+                  "-randomizesuites",
+                  RunConfiguration::getRandomizeSuites,
+                  RunConfiguration::setRandomizeSuites),
+              text(
+                  "-threadcount",
+                  RunConfiguration::getThreadCount,
+                  RunConfiguration::setThreadCount),
+              text(
+                  "-dataproviderthreadcount",
+                  RunConfiguration::getDataProviderThreadCount,
+                  RunConfiguration::setDataProviderThreadCount),
+              text("-suitename", RunConfiguration::getSuiteName, RunConfiguration::setSuiteName),
+              text("-testname", RunConfiguration::getTestName, RunConfiguration::setTestName),
+              names(
+                  "-testnames",
+                  RunConfiguration::getTestNames,
+                  RunConfiguration::setTestNames,
+                  ",",
+                  ","),
+              flag(
+                  "-ignoreMissedTestNames",
+                  RunConfiguration::getIgnoreMissedTestNames,
+                  RunConfiguration::setIgnoreMissedTestNames),
+              names(
+                  "-methods", RunConfiguration::getMethods, RunConfiguration::setMethods, ",", ","),
+              new Option(
+                  "-reporter",
+                  RunConfiguration::getReporters,
+                  (configuration, value) ->
+                      configuration.setReporters(append(configuration.getReporters(), value))),
+              number(
+                  "-suitethreadpoolsize",
+                  RunConfiguration::getSuiteThreadPoolSize,
+                  RunConfiguration::setSuiteThreadPoolSize),
+              text(
+                  "-xmlpathinjar",
+                  RunConfiguration::getXmlPathInJar,
+                  RunConfiguration::setXmlPathInJar)));
 
   private CommandLine() {}
 
@@ -219,7 +231,7 @@ public final class CommandLine {
   private static final class Option {
 
     /** The first one is the name to write. */
-    private final List<String> names = new ArrayList<>();
+    private final List<String> names;
 
     private final Function<RunConfiguration, List<String>> getter;
     private final BiConsumer<RunConfiguration, String> setter;
@@ -240,15 +252,22 @@ public final class CommandLine {
         Function<RunConfiguration, List<String>> getter,
         BiConsumer<RunConfiguration, String> setter,
         boolean hasValue) {
-      this.names.add(name);
+      this(Collections.singletonList(name), getter, setter, hasValue);
+    }
+
+    private Option(
+        List<String> names,
+        Function<RunConfiguration, List<String>> getter,
+        BiConsumer<RunConfiguration, String> setter,
+        boolean hasValue) {
+      this.names = names;
       this.getter = getter;
       this.setter = setter;
       this.hasValue = hasValue;
     }
 
-    Option alias(String name) {
-      names.add(name);
-      return this;
+    Option withAlias(String alias) {
+      return new Option(append(names, alias), getter, setter, hasValue);
     }
 
     void write(RunConfiguration configuration, List<String> args) {

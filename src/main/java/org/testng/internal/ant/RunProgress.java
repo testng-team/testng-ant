@@ -7,8 +7,8 @@ final class RunProgress {
 
   /**
    * The run of the command line of TestNG, which creates its listeners from the names of their
-   * classes: before 6.10, it has no other way to take a reporter. The task gives each of these runs
-   * its own JVM.
+   * classes: before 6.10, it has no other way to take a reporter. Each of these runs has its own
+   * copy of this field, because it has its own JVM, or its own class loader in the JVM of Ant.
    */
   static final RunProgress COMMAND_LINE = new RunProgress();
 
