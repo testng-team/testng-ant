@@ -1,0 +1,97 @@
+# The TestNG versions that run.sh tests. Add each new release of TestNG. The columns are:
+# 1. The version of TestNG.
+# 2. The Java version to use: the last LTS at the date of the release of TestNG, and Java 8 at least,
+#    because testng-ant needs it. LTS releases: 11 in September 2018, 17 in September 2021, 21 in
+#    September 2023, 25 in September 2025.
+# 3. The classifier of the jar on Maven Central, or - for none.
+# 4. The dependencies to use, when those that TestNG declares are wrong: 5.14.4 and 6.8.15 do not
+#    declare all of them, and 6.13 declares a version of JCommander that is not on Maven Central.
+# Not here: 5.0, 5.0.1, 5.14.3, 5.14.5, 7.0.0-beta2 and 7.0.0-beta4, because classes are missing from
+# their jars.
+4.4.7 8 jdk15
+4.6.1 8 jdk15
+4.7 8 jdk15
+5.0.2 8 jdk15
+5.1 8 jdk15
+5.5 8 jdk15
+5.6 8 jdk15
+5.7 8 jdk15
+5.8 8 jdk15
+5.9 8 jdk15
+5.10 8 jdk15
+5.11 8 jdk15
+5.12.1 8
+5.13 8
+5.13.1 8
+5.14 8
+5.14.1 8
+5.14.2 8
+5.14.4 8 - com.beust:jcommander:1.12 org.beanshell:bsh:2.0b4 com.google.inject:guice:2.0
+5.14.6 8
+5.14.7 8
+5.14.9 8
+5.14.10 8
+6.0 8
+6.0.1 8
+6.1 8
+6.1.1 8
+6.2 8
+6.2.1 8
+6.3 8
+6.3.1 8
+6.4 8
+6.5.1 8
+6.5.2 8
+6.6 8
+6.7 8
+6.8 8
+6.8.1 8
+6.8.3 8
+6.8.5 8
+6.8.7 8
+6.8.8 8
+6.8.13 8
+6.8.14 8
+6.8.15 8 - com.beust:jcommander:1.27 org.beanshell:bsh:2.0b4 com.google.inject:guice:2.0
+6.8.17 8
+6.8.21 8
+6.9.4 8
+6.9.5 8
+6.9.6 8
+6.9.7 8
+6.9.8 8
+6.9.9 8
+6.9.10 8
+6.9.13.3 8
+6.9.13.4 8
+6.9.13.5 8
+6.9.13.6 8
+6.10 8
+6.11 8
+6.13 8 - com.beust:jcommander:1.72 org.apache-extras.beanshell:bsh:2.0b6
+6.13.1 8
+6.14.2 8
+6.14.3 8
+7.0.0-beta1 11
+7.0.0-beta3 11
+7.0.0-beta7 11
+7.0.0 11
+7.1.0 11
+7.3.0 11
+7.4.0 11
+7.5 17
+7.5.1 17
+7.6.0 17
+7.6.1 17
+7.7.0 17
+7.7.1 17
+7.8.0 17
+7.9.0 21
+7.10.0 21
+7.10.1 21
+7.10.2 21
+7.11.0 21
+7.12.0 25
+7.13.0 25
+8.0.0-beta1 25
+8.0.0-beta2 25

@@ -3,17 +3,19 @@
 You define the TestNG ant task as follows:
 
 ``` xml
+<taskdef resource="testngtasks" classpath="lib/testng-ant.jar"/>
+```
+
+The class path of the task needs only `testng-ant.jar`. Put `testng.jar` and its dependencies on the class path of the tests, with the attribute `classpathref` or the nested element `<classpath>`. TestNG 4.4.7 or higher works.
+
+If you keep `testng.jar` on the class path of the task, put `testng-ant.jar` before it: up to 7.9.0, `testng.jar` has its own older version of the task.
+
+`testng-ant` 1.0.0 does not have the `testngtasks` resource, and its class path needs TestNG 7.10.2 or higher. With that version, name the class:
+
+``` xml
 <path id="testng.classpath">
     <fileset dir="lib" includes="*.jar"/>
 </path>
-<taskdef resource="testngtasks" classpathref="testng.classpath"/>
-```
-
-Here, `lib` holds `testng-ant.jar`, `testng.jar` and the dependencies of TestNG.
-
-`testng-ant` 1.0.0 does not have the `testngtasks` resource. With that version, name the class:
-
-``` xml
 <taskdef name="testng" classname="org.testng.TestNGAntTask" classpathref="testng.classpath"/>
 ```
 
@@ -31,7 +33,7 @@ This task runs TestNG tests, by default in a forked JVM. It accepts the followin
 | `failureProperty`                 | The name of a property to set in the event of a failure. It is used only if the `haltonfailure` is not set.                                                                                                                                                                                                                              | No.                                                     |
 | `haltonfailure`                   | Stop the build process if a failure has occurred during the test run.                                                                                                                                                                                                                                                                    | No. Defaults to `false`                                 |
 | `haltonskipped`                   | Stop the build process if there is at least on skipped test.                                                                                                                                                                                                                                                                             | No. Defaults to `false`                                 |
-| `forkJvm`                         | Run the tests in a forked JVM. If `false`, they run in the JVM of Ant, and the task ignores the options of the forked JVM, such as `jvm`, `jvmarg`, `timeOut` and `suiteRunnerClass`.                                                                                                                                                    | No. Defaults to `true`                                  |
+| `forkJvm`                         | Run the tests in a forked JVM. If `false`, they run in the JVM of Ant, and the task ignores the options of the forked JVM, such as `jvm`, `jvmarg`, `timeOut` and `suiteRunnerClass`. This JVM must have the Java version that TestNG needs. Needs TestNG 7.13 or higher.                                                                                                                                                    | No. Defaults to `true`                                  |
 | `groups`                          | The list of groups to run, separated by spaces or commas.                                                                                                                                                                                                                                                                                |                                                         |
 | `excludedgroups`                  | The list of groups to exclude, separated by spaces or commas                                                                                                                                                                                                                                                                             |                                                         |
 | `jvm`                             | The JVM to use, which will be run by `Runtime.exec()`                                                                                                                                                                                                                                                                                    | java                                                    |

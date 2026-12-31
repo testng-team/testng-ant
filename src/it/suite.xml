@@ -1,0 +1,6 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="it">
+    <test name="outcomes">
+        <classes><class name="it.Outcomes"/></classes>
+    </test>
+</suite>

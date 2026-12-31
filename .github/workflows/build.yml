@@ -59,3 +59,43 @@ jobs:
 
       - name: 'Test with TestNG 8'
         run: ./mvnw surefire:test -Dtestng.version=8.0.0-beta2
+
+  # The task with each version of TestNG, on the last LTS at the date of its release. See src/it/versions.txt.
+  testng-versions:
+    name: 'TestNG versions of Java ${{ matrix.java }}'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [8, 11, 17, 21, 25]
+    steps:
+      - name: 'Check out repository'
+        uses: actions/checkout@v7
+
+      - name: 'Set up Java'
+        uses: actions/setup-java@v5
+        with:
+          # The last one is the default.
+          java-version: |
+            11
+            ${{ matrix.java }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: 'Build with Java 11'
+        run: JAVA_HOME=$JAVA_HOME_11_X64 ./mvnw -B clean package -DskipTests
+
+      - name: 'Test each version of TestNG'
+        run: src/it/run.sh
+
+      - name: 'Test the oldest Java of TestNG 7.13'
+        if: matrix.java == 11
+        run: src/it/run.sh 7.13.0
+
+      - name: 'Test the oldest Java of TestNG 8'
+        if: matrix.java == 21
+        run: src/it/run.sh 8.0.0-beta2
+
+      - name: 'Check that run.sh finds the failures'
+        if: matrix.java == 8
+        run: src/it/run-test.sh

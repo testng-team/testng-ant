@@ -12,13 +12,9 @@ import org.apache.tools.ant.taskdefs.PumpStreamHandler;
 import org.apache.tools.ant.types.*;
 import org.apache.tools.ant.types.resources.FileProvider;
 import org.apache.tools.ant.types.selectors.FilenameSelector;
-import org.testng.internal.ExitCode;
-import org.testng.internal.Utils;
 import org.testng.internal.ant.AntReporterConfig;
 import org.testng.internal.ant.ClassFiles;
 import org.testng.internal.ant.TestNGLauncher;
-import org.testng.log4testng.Logger;
-import org.testng.reporters.VerboseReporter;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -35,7 +31,6 @@ import java.text.StringCharacterIterator;
 import java.util.*;
 
 import static java.lang.Boolean.TRUE;
-import static org.testng.internal.Utils.isStringNotBlank;
 
 /**
  * TestNG settings:
@@ -105,8 +100,16 @@ import static org.testng.internal.Utils.isStringNotBlank;
  */
 public class TestNGAntTask extends Task {
 
-  /** The status of TestNG has four bits. See {@link ExitCode}. */
+  // The status of TestNG is a sum of these bits. They are copies: the class of TestNG that has them is
+  // internal, and the task must run without TestNG or with any version of it.
+  private static final int FAILED = 1;
+  private static final int SKIPPED = 2;
+  private static final int FAILED_WITHIN_SUCCESS_PERCENTAGE = 4;
+  private static final int HAS_NO_TEST = 8;
   private static final int MAX_TESTNG_STATUS = 15;
+
+  /** The start of each line of the {@code VerboseReporter} of TestNG. */
+  private static final String VERBOSE_PREFIX = "[VerboseTestNG] ";
 
   protected CommandlineJava m_javaCommand;
 
@@ -166,7 +169,6 @@ public class TestNGAntTask extends Task {
     mixed
   }
 
-  private static final Logger LOGGER = Logger.getLogger(TestNGAntTask.class);
 
   /** The list of report listeners added via &lt;reporter&gt; sub-element of the Ant task */
   private final List<AntReporterConfig> reporterConfigs = new ArrayList<>();
@@ -502,7 +504,7 @@ public class TestNGAntTask extends Task {
   public void execute() throws BuildException {
     validateOptions();
     if (!hasTests()) {
-      actOnResult(ExitCode.HAS_NO_TEST, false);
+      actOnResult(HAS_NO_TEST, false);
       return;
     }
 
@@ -540,7 +542,7 @@ public class TestNGAntTask extends Task {
       }
       bw.flush();
     } catch (IOException e) {
-      LOGGER.error(e.getMessage(), e);
+      log(e, Project.MSG_ERR);
     } finally {
       try {
         if (bw != null) {
@@ -550,7 +552,7 @@ public class TestNGAntTask extends Task {
           fw.close();
         }
       } catch (IOException e) {
-        LOGGER.error(e.getMessage(), e);
+        log(e, Project.MSG_ERR);
       }
     }
 
@@ -653,33 +655,32 @@ public class TestNGAntTask extends Task {
 
   protected List<String> createArguments() {
     List<String> argv = new ArrayList<>();
-    addBooleanIfTrue(
-        argv, CommandLineArgs.SKIP_FAILED_INVOCATION_COUNTS, m_skipFailedInvocationCounts);
-    addIntegerIfNotNull(argv, CommandLineArgs.LOG, m_verbose);
+    addBooleanIfTrue(argv, "-skipfailedinvocationcounts", m_skipFailedInvocationCounts);
+    addIntegerIfNotNull(argv, "-log", m_verbose);
     addDefaultListeners(argv);
     addOutputDir(argv);
-    addFileIfFile(argv, CommandLineArgs.TEST_JAR, m_testjar);
-    addStringIfNotBlank(argv, CommandLineArgs.GROUPS, m_includedGroups);
-    addStringIfNotBlank(argv, CommandLineArgs.EXCLUDED_GROUPS, m_excludedGroups);
-    addFilesOfRCollection(argv, CommandLineArgs.TEST_CLASS, m_classFilesets);
-    addListOfStringIfNotEmpty(argv, CommandLineArgs.LISTENER, m_listeners);
+    addFileIfFile(argv, "-testjar", m_testjar);
+    addStringIfNotBlank(argv, "-groups", m_includedGroups);
+    addStringIfNotBlank(argv, "-excludegroups", m_excludedGroups);
+    addFilesOfRCollection(argv, "-testclass", m_classFilesets);
+    addListOfStringIfNotEmpty(argv, "-listener", m_listeners);
     // TestNG 7 separates the listeners with a semicolon or a comma, and the selectors with a comma.
-    addArgumentsIfNotEmpty(argv, CommandLineArgs.METHOD_SELECTORS, m_methodselectors, ",");
-    addStringIfNotNull(argv, CommandLineArgs.OBJECT_FACTORY, m_objectFactory);
-    addStringIfNotNull(argv, CommandLineArgs.TEST_RUNNER_FACTORY, m_testRunnerFactory);
-    addStringIfNotNull(argv, CommandLineArgs.PARALLEL, m_parallelMode);
-    addStringIfNotNull(argv, CommandLineArgs.CONFIG_FAILURE_POLICY, m_configFailurePolicy);
-    addBooleanIfTrue(argv, CommandLineArgs.RANDOMIZE_SUITES, m_randomizeSuites);
-    addStringIfNotNull(argv, CommandLineArgs.THREAD_COUNT, m_threadCount);
-    addStringIfNotNull(argv, CommandLineArgs.DATA_PROVIDER_THREAD_COUNT, m_dataproviderthreadCount);
-    addStringIfNotBlank(argv, CommandLineArgs.SUITE_NAME, m_suiteName);
-    addStringIfNotBlank(argv, CommandLineArgs.TEST_NAME, m_testName);
-    addStringIfNotBlank(argv, CommandLineArgs.TEST_NAMES, m_testNames);
-    addBooleanIfTrue(argv, CommandLineArgs.IGNORE_MISSED_TEST_NAMES, m_ignoreMissedTestNames);
-    addStringIfNotBlank(argv, CommandLineArgs.METHODS, m_methods);
+    addArgumentsIfNotEmpty(argv, "-methodselectors", m_methodselectors, ",");
+    addStringIfNotNull(argv, "-objectfactory", m_objectFactory);
+    addStringIfNotNull(argv, "-testrunfactory", m_testRunnerFactory);
+    addStringIfNotNull(argv, "-parallel", m_parallelMode);
+    addStringIfNotNull(argv, "-configfailurepolicy", m_configFailurePolicy);
+    addBooleanIfTrue(argv, "-randomizesuites", m_randomizeSuites);
+    addStringIfNotNull(argv, "-threadcount", m_threadCount);
+    addStringIfNotNull(argv, "-dataproviderthreadcount", m_dataproviderthreadCount);
+    addStringIfNotBlank(argv, "-suitename", m_suiteName);
+    addStringIfNotBlank(argv, "-testname", m_testName);
+    addStringIfNotBlank(argv, "-testnames", m_testNames);
+    addBooleanIfTrue(argv, "-ignoreMissedTestNames", m_ignoreMissedTestNames);
+    addStringIfNotBlank(argv, "-methods", m_methods);
     addReporterConfigs(argv);
-    addIntegerIfNotNull(argv, CommandLineArgs.SUITE_THREAD_POOL_SIZE, m_suiteThreadPoolSize);
-    addStringIfNotNull(argv, CommandLineArgs.XML_PATH_IN_JAR, m_xmlPathInJar);
+    addIntegerIfNotNull(argv, "-suitethreadpoolsize", m_suiteThreadPoolSize);
+    addStringIfNotNull(argv, "-xmlpathinjar", m_xmlPathInJar);
     addXmlFiles(argv);
     return argv;
   }
@@ -691,7 +692,7 @@ public class TestNGAntTask extends Task {
           || "true".equalsIgnoreCase(m_useDefaultListeners)) {
         useDefaultListeners = "true";
       }
-      argv.add(CommandLineArgs.USE_DEFAULT_LISTENERS);
+      argv.add("-usedefaultlisteners");
       argv.add(useDefaultListeners);
     }
   }
@@ -702,7 +703,7 @@ public class TestNGAntTask extends Task {
         m_outputDir.mkdirs();
       }
       if (m_outputDir.isDirectory()) {
-        argv.add(CommandLineArgs.OUTPUT_DIRECTORY);
+        argv.add("-d");
         argv.add(m_outputDir.getAbsolutePath());
       } else {
         throw new BuildException("Output directory is not a directory: " + m_outputDir);
@@ -712,7 +713,7 @@ public class TestNGAntTask extends Task {
 
   private void addReporterConfigs(List<String> argv) {
     for (AntReporterConfig reporterConfig : reporterConfigs) {
-      argv.add(CommandLineArgs.REPORTER);
+      argv.add("-reporter");
       argv.add(reporterConfig.serialize());
     }
   }
@@ -734,7 +735,7 @@ public class TestNGAntTask extends Task {
       List<String> argv, String name, List<String> arguments, String separator) {
     if (arguments != null && !arguments.isEmpty()) {
       argv.add(name);
-      String value = Utils.join(arguments, separator);
+      String value = String.join(separator, arguments);
       argv.add(value);
     }
   }
@@ -767,7 +768,7 @@ public class TestNGAntTask extends Task {
   }
 
   private void addStringIfNotBlank(List<String> argv, String name, String value) {
-    if (isStringNotBlank(value)) {
+    if (value != null && !value.trim().isEmpty()) {
       argv.add(name);
       argv.add(value);
     }
@@ -840,7 +841,7 @@ public class TestNGAntTask extends Task {
       return;
     }
 
-    if ((exitValue & ExitCode.HAS_NO_TEST) == ExitCode.HAS_NO_TEST) {
+    if ((exitValue & HAS_NO_TEST) == HAS_NO_TEST) {
       if (m_haltOnFailure) {
         executeHaltTarget(exitValue);
         throw new BuildException("No tests were run");
@@ -853,7 +854,7 @@ public class TestNGAntTask extends Task {
       }
     }
 
-    if (ExitCode.hasFailure(exitValue)) {
+    if ((exitValue & FAILED) == FAILED) {
       final String msg = "The tests failed.";
       if (m_haltOnFailure) {
         executeHaltTarget(exitValue);
@@ -867,7 +868,7 @@ public class TestNGAntTask extends Task {
       }
     }
 
-    if (ExitCode.hasSkipped(exitValue)) {
+    if ((exitValue & SKIPPED) == SKIPPED) {
       if (m_haltOnSkipped) {
         executeHaltTarget(exitValue);
         throw new BuildException("There are TestNG SKIPPED tests");
@@ -880,7 +881,7 @@ public class TestNGAntTask extends Task {
       }
     }
 
-    if (ExitCode.hasFailureWithinSuccessPercentage(exitValue)) {
+    if ((exitValue & FAILED_WITHIN_SUCCESS_PERCENTAGE) == FAILED_WITHIN_SUCCESS_PERCENTAGE) {
       if (m_haltOnFSP) {
         executeHaltTarget(exitValue);
         throw new BuildException("There are TestNG FAILED WITHIN SUCCESS PERCENTAGE tests");
@@ -992,7 +993,7 @@ public class TestNGAntTask extends Task {
     int suiteCount = getSuiteFileNames().size();
     if (suiteCount == 0
         && m_classFilesets.isEmpty()
-        && Utils.isStringEmpty(m_methods)
+        && isEmpty(m_methods)
         && ((null == m_testjar) || !m_testjar.isFile())) {
       throw new BuildException("No suites, classes, methods or jar file was specified.");
     }
@@ -1012,8 +1013,12 @@ public class TestNGAntTask extends Task {
   private boolean hasTests() {
     return !getSuiteFileNames().isEmpty()
         || !getFiles(m_classFilesets).isEmpty()
-        || !Utils.isStringEmpty(m_methods)
+        || !isEmpty(m_methods)
         || (null != m_testjar && m_testjar.isFile());
+  }
+
+  private static boolean isEmpty(String value) {
+    return value == null || value.isEmpty();
   }
 
   private ResourceCollection createResourceCollection(Reference ref) {
@@ -1147,7 +1152,7 @@ public class TestNGAntTask extends Task {
     try {
       Files.readAllLines(Paths.get(fileName)).forEach(line -> log("  " + line, Project.MSG_INFO));
     } catch (IOException ex) {
-      LOGGER.error(ex.getMessage(), ex);
+      log(ex, Project.MSG_ERR);
     }
   }
 
@@ -1189,7 +1194,7 @@ public class TestNGAntTask extends Task {
 
   @Override
   protected void handleOutput(String output) {
-    if (output.startsWith(VerboseReporter.LISTENER_PREFIX)) {
+    if (output.startsWith(VERBOSE_PREFIX)) {
       // send everything from VerboseReporter to verbose level unless log level is > 4
       log(output, m_verbose < 5 ? Project.MSG_VERBOSE : Project.MSG_INFO);
     } else {
@@ -1210,7 +1215,7 @@ public class TestNGAntTask extends Task {
 
     @Override
     protected void processLine(String line, int level) {
-      if (line.startsWith(VerboseReporter.LISTENER_PREFIX)) {
+      if (line.startsWith(VERBOSE_PREFIX)) {
         task.log(line, verbose ? Project.MSG_VERBOSE : Project.MSG_INFO);
       } else {
         super.processLine(line, level);
